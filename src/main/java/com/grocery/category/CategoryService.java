@@ -15,6 +15,8 @@ import com.grocery.category.domain.RuleViolation;
 import com.grocery.category.domain.Slugs;
 import com.grocery.category.dto.AdminCategoryResponse;
 import com.grocery.category.dto.CreateCategoryRequest;
+import com.grocery.category.dto.PublicCategoryDetailResponse;
+import com.grocery.category.dto.PublicCategoryResponse;
 import com.grocery.category.dto.ReorderCategoriesRequest;
 import com.grocery.category.dto.UpdateCategoryRequest;
 import com.grocery.common.error.BusinessException;
@@ -65,6 +67,22 @@ public class CategoryService {
 	public AdminCategoryResponse get(long id) {
 		return CategoryTree.findById(adminTree(), id)
 			.map(found -> CategoryMapper.toAdmin(found.node()))
+			.orElseThrow(() -> new BusinessException(CategoryErrorCode.CATEGORY_NOT_FOUND));
+	}
+
+	// ---------------------------------------------------------------- đọc (công khai)
+
+	/** Chỉ danh mục hiển thị với khách (FR-005b); không chứa trường nội bộ (FR-012). */
+	@Transactional(readOnly = true)
+	public List<PublicCategoryResponse> publicTree() {
+		return publicNodes().stream().map(CategoryMapper::toPublic).toList();
+	}
+
+	/** Slug lạ và slug bị ẩn trả cùng một lỗi để không lộ danh mục ẩn. */
+	@Transactional(readOnly = true)
+	public PublicCategoryDetailResponse publicBySlug(String slug) {
+		return CategoryTree.findBySlug(publicNodes(), slug)
+			.map(CategoryMapper::toPublicDetail)
 			.orElseThrow(() -> new BusinessException(CategoryErrorCode.CATEGORY_NOT_FOUND));
 	}
 
@@ -145,6 +163,10 @@ public class CategoryService {
 
 	private List<CategoryNode> adminTree() {
 		return CategoryTree.build(repository.findAllRows(), Mode.ADMIN);
+	}
+
+	private List<CategoryNode> publicNodes() {
+		return CategoryTree.build(repository.findAllRows(), Mode.PUBLIC);
 	}
 
 	/** Thông tin cha theo id; {@code null} khi không gửi id hoặc không tìm thấy (hàm pure tự phân biệt). */
