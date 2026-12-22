@@ -50,6 +50,17 @@ class MigrationIT {
 	}
 
 	@Test
+	void appliesV2OnStartup() {
+		List<MigrationInfo> applied = Arrays.asList(flyway.info().applied());
+
+		assertThat(applied).anySatisfy(m -> {
+			assertThat(m.getVersion().getVersion()).isEqualTo("2");
+			assertThat(m.getState().isApplied()).isTrue();
+			assertThat(m.getState().isFailed()).isFalse();
+		});
+	}
+
+	@Test
 	void secondMigrateExecutesNothing() {
 		assertThat(flyway.migrate().migrationsExecuted).isZero();
 	}
@@ -60,7 +71,9 @@ class MigrationIT {
 
 		List<String> tables = jdbc.queryForList(
 				"select table_name from information_schema.tables where table_schema = 'public'", String.class);
-		assertThat(tables).containsExactly("flyway_schema_history");
+		// Mọi bảng trong schema public phải do Flyway tạo. Thêm bảng mới bằng migration thì cập nhật danh
+		// sách này (và docs/erd.md).
+		assertThat(tables).containsExactlyInAnyOrder("flyway_schema_history", "category");
 	}
 
 	// --- FR-006, US2 #3–#4: dùng schema riêng cho từng case, migration chỉ có trong test ---
