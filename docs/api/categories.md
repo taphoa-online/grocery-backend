@@ -34,8 +34,9 @@ khoá bởi tính năng xác thực sau — client nên chuẩn bị gửi heade
 
 - JSON UTF-8. Thời gian ISO-8601 UTC có `Z`. `id`, `parentId`, `version` là số nguyên.
 - Mọi lỗi theo [định dạng lỗi chung](#định-dạng-lỗi-chung).
-- Độ dài chuỗi tính theo đơn vị UTF-16 (emoji ngoài BMP tính 2), *sau khi* chuẩn hoá: NFC, cắt khoảng
-  trắng đầu cuối, gộp khoảng trắng liên tiếp.
+- Độ dài chuỗi tính theo đơn vị UTF-16 (emoji ngoài BMP tính 2), *sau khi* chuẩn hoá:
+  - `name`: NFC, cắt khoảng trắng đầu cuối, gộp mọi khoảng trắng liên tiếp (kể cả xuống dòng) thành một dấu cách.
+  - `description`: NFC, cắt khoảng trắng đầu cuối; **giữ nguyên** khoảng trắng và xuống dòng bên trong.
 
 ### Đối tượng `AdminCategory`
 
