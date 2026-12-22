@@ -46,6 +46,20 @@ Thứ tự ưu tiên: **biến môi trường** > file **`.env`** > giá trị m
 > ⚠️ Repo là **public**. Không bao giờ commit `.env` hay mật khẩu thật. Môi trường staging/production
 > đặt `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` bằng biến môi trường của nền tảng deploy.
 
+## Migration database
+
+Cấu trúc database do **Flyway** quản lý; ứng dụng tự áp dụng migration mới khi khởi động. Hibernate
+chỉ kiểm tra (`ddl-auto: validate`), không bao giờ tự tạo/sửa bảng.
+
+- File đặt trong `src/main/resources/db/migration/`, tên `V<số>__<mo_ta_khong_dau>.sql`, số tăng dần
+  (`V1`, `V2`, …).
+- Migration **đã merge vào `main` là bất biến** — không sửa, xoá hay đổi tên. Flyway so checksum và
+  từ chối khởi động nếu file bị sửa.
+- Cần đổi hoặc hoàn tác: viết migration **mới** (sửa tiến).
+- Hai nhánh tạo trùng số phiên bản → Flyway báo lỗi; đổi số ở nhánh merge sau.
+
+Xem lịch sử: `docker compose exec postgres psql -U grocery -c 'select version, description, success from flyway_schema_history'`
+
 ## Lệnh khác
 
 | Việc | Lệnh |
