@@ -31,6 +31,27 @@ spring:
     basename: messages
     encoding: UTF-8
 
+management:
+  endpoints:
+    web:
+      exposure:
+        # Chỉ mở kiểm tra sức khoẻ; mọi địa chỉ /actuator/* khác trả 404.
+        include: health
+  endpoint:
+    health:
+      # Người gọi ẩn danh chỉ thấy {"status": "..."} — không lộ loại database, dung lượng đĩa.
+      # Quản trị viên xem chi tiết: làm ở tính năng 002 (đăng nhập).
+      show-details: never
+      show-components: never
+      probes:
+        enabled: true
+      group:
+        # /actuator/health/readiness: có kiểm tra database → DOWN khi mất kết nối.
+        # /actuator/health/liveness giữ mặc định (chỉ livenessState): KHÔNG phụ thuộc database,
+        # để database chập chờn không làm nền tảng deploy khởi động lại ứng dụng liên tục.
+        readiness:
+          include: readinessState,db
+
 logging:
   pattern:
     # Mỗi dòng log có mã truy vết của request (TraceIdFilter) để đối chiếu với traceId trong body lỗi.

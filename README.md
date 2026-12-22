@@ -31,6 +31,19 @@ App chạy ở http://localhost:8080 — kiểm tra: `curl http://localhost:8080
 **Cổng 5432 đã bị chiếm** (vd. máy đã cài PostgreSQL): trong `.env` đổi `DB_HOST_PORT=5433` **và**
 `DB_URL=jdbc:postgresql://localhost:5433/grocery`, rồi `docker compose up -d` lại.
 
+## Kiểm tra sức khoẻ
+
+| Địa chỉ | Ý nghĩa | Kiểm tra database? |
+|---|---|---|
+| `/actuator/health` | Tổng thể | Có |
+| `/actuator/health/liveness` | Tiến trình còn sống — hỏng thì nền tảng deploy **khởi động lại** app | **Không** |
+| `/actuator/health/readiness` | Sẵn sàng nhận request — hỏng thì **ngừng gửi** request tới app | Có |
+
+- Trả `200 {"status":"UP"}` hoặc `503 {"status":"DOWN"}`; không lộ chi tiết thành phần.
+- Database mất kết nối khi app đang chạy: readiness `DOWN`, liveness vẫn `UP`; database trở lại thì
+  readiness tự về `UP`, không cần khởi động lại app.
+- Mọi địa chỉ `/actuator/*` khác bị ẩn (404). Chi tiết cho quản trị viên: làm ở tính năng đăng nhập.
+
 ## Cấu hình
 
 | Biến | Mặc định (chỉ local) | Ý nghĩa |
