@@ -58,6 +58,24 @@ class CategoryNamesTest {
 	}
 
 	@Nested
+	class NormalizeDescription {
+
+		@Test
+		void trimsAndConvertsToNfcButKeepsInnerLineBreaks() {
+			String nfd = Normalizer.normalize("Nước ngọt\nvà bia", Normalizer.Form.NFD);
+			assertThat(CategoryNames.normalizeDescription("  " + nfd + "  ")).isEqualTo("Nước ngọt\nvà bia");
+		}
+
+		@Test
+		void nullEmptyAndBlankBecomeNull() {
+			assertThat(CategoryNames.normalizeDescription(null)).isNull();
+			assertThat(CategoryNames.normalizeDescription("")).isNull();
+			assertThat(CategoryNames.normalizeDescription(" \t\n\u00A0")).isNull();
+		}
+
+	}
+
+	@Nested
 	class Key {
 
 		@Test

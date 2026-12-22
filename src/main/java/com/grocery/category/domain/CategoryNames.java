@@ -26,6 +26,15 @@ public final class CategoryNames {
 		return WHITESPACE.matcher(nfc).replaceAll(" ").strip();
 	}
 
+	/** Mô tả: NFC, cắt khoảng trắng đầu cuối (giữ xuống dòng bên trong); rỗng → {@code null}. */
+	public static String normalizeDescription(String raw) {
+		if (raw == null) {
+			return null;
+		}
+		String trimmed = Normalizer.normalize(raw, Normalizer.Form.NFC).replaceAll("^[\\s\\p{Z}]+|[\\s\\p{Z}]+$", "");
+		return trimmed.isEmpty() ? null : trimmed;
+	}
+
 	/**
 	 * Khoá so trùng: tên chuẩn hoá ở chữ thường, không phụ thuộc locale máy chủ. Giữ dấu tiếng Việt ("Đồ
 	 * uống" khác "Do uong").
