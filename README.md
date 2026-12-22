@@ -5,20 +5,54 @@ Backend API cho website bán hàng tạp hoá (Spring Boot).
 ## Yêu cầu
 
 - Java 21 — dự án có `mise.toml`, nếu dùng [mise](https://mise.jdx.dev) thì tự chuyển đúng phiên bản khi `cd` vào thư mục
+- Docker Desktop (hoặc công cụ chạy container tương đương) — để chạy PostgreSQL local **và** để chạy test
 - Không cần cài Maven: dùng Maven Wrapper `./mvnw` có sẵn
 
 ## Chạy
 
 ```bash
+cp .env.example .env        # tuỳ chọn — không có .env thì dùng giá trị mặc định cho local
+docker compose up -d        # bật PostgreSQL
+docker compose ps           # chờ cột STATUS báo "healthy" rồi mới chạy app
 ./mvnw spring-boot:run
 ```
 
 App chạy ở http://localhost:8080 — kiểm tra: `curl http://localhost:8080/actuator/health`
 
+> Ứng dụng **dừng ngay** nếu không kết nối được database lúc khởi động. Hãy bật database và chờ
+> `healthy` trước.
+
+| Việc | Lệnh |
+|---|---|
+| Dừng database (giữ dữ liệu) | `docker compose stop` hoặc `docker compose down` |
+| Xoá hẳn dữ liệu, làm lại từ đầu | `docker compose down -v` |
+| Mở psql | `docker compose exec postgres psql -U grocery` |
+
+**Cổng 5432 đã bị chiếm** (vd. máy đã cài PostgreSQL): trong `.env` đổi `DB_HOST_PORT=5433` **và**
+`DB_URL=jdbc:postgresql://localhost:5433/grocery`, rồi `docker compose up -d` lại.
+
+## Cấu hình
+
+| Biến | Mặc định (chỉ local) | Ý nghĩa |
+|---|---|---|
+| `DB_URL` | `jdbc:postgresql://localhost:5432/grocery` | Chuỗi kết nối JDBC của app |
+| `DB_USERNAME` | `grocery` | Tài khoản database (Compose tạo + app dùng) |
+| `DB_PASSWORD` | `grocery` | Mật khẩu database (Compose tạo + app dùng) |
+| `DB_NAME` | `grocery` | Tên database Compose tạo |
+| `DB_HOST_PORT` | `5432` | Cổng PostgreSQL trên máy bạn |
+
+Thứ tự ưu tiên: **biến môi trường** > file **`.env`** > giá trị mặc định trong `application.yaml`.
+
+> ⚠️ Repo là **public**. Không bao giờ commit `.env` hay mật khẩu thật. Môi trường staging/production
+> đặt `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` bằng biến môi trường của nền tảng deploy.
+
 ## Lệnh khác
 
 | Việc | Lệnh |
 |---|---|
-| Chạy test | `./mvnw test` |
+| Chạy test (cần Docker đang chạy) | `./mvnw test` |
 | Build jar | `./mvnw clean package` |
 | Chạy jar | `java -jar target/grocery-backend-0.0.1-SNAPSHOT.jar` |
+
+Test tích hợp tự bật một PostgreSQL tạm bằng Testcontainers, không đụng tới database của
+`docker compose`.
