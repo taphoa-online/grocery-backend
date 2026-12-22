@@ -1,3 +1,28 @@
 spring:
   application:
     name: grocery-backend
+
+  # Đọc thêm file .env ở thư mục chạy (cùng file với Docker Compose). Không có file thì bỏ qua.
+  # Thứ tự ưu tiên: biến môi trường > .env > giá trị mặc định bên dưới.
+  config:
+    import: "optional:file:.env[.properties]"
+
+  # Giá trị mặc định chỉ dành cho local. Môi trường thật đặt DB_URL / DB_USERNAME / DB_PASSWORD.
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/grocery}
+    username: ${DB_USERNAME:grocery}
+    password: ${DB_PASSWORD:grocery}
+    hikari:
+      # Không lấy được kết nối trong 10 giây thì báo lỗi; lúc khởi động → ứng dụng dừng (fail fast).
+      # Đơn vị mili-giây (Hikari không nhận dạng "10s").
+      connection-timeout: 10000
+
+  jpa:
+    # Hibernate chỉ kiểm tra, KHÔNG BAO GIỜ tự tạo/sửa bảng. Cấu trúc database do Flyway quản lý.
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
