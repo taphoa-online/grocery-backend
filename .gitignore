@@ -41,3 +41,8 @@ build/
 !.env.example
 *.local.yaml
 *.local.yml
+
+### Claude Code + Spec Kit (cá nhân) ###
+.claude/
+.specify/
+specs/
