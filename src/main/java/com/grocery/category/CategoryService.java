@@ -1,0 +1,170 @@
+package com.grocery.category;
+
+import com.grocery.category.domain.CategoryMapper;
+import com.grocery.category.domain.CategoryNames;
+import com.grocery.category.domain.CategoryNode;
+import com.grocery.category.domain.CategoryRules;
+import com.grocery.category.domain.CategoryRules.LimitCheck;
+import com.grocery.category.domain.CategoryRules.ParentCheck;
+import com.grocery.category.domain.CategoryRules.ParentInfo;
+import com.grocery.category.domain.CategoryRules.Placement;
+import com.grocery.category.domain.CategoryTree;
+import com.grocery.category.domain.CategoryTree.Mode;
+import com.grocery.category.domain.OrderPlanner;
+import com.grocery.category.domain.RuleViolation;
+import com.grocery.category.domain.Slugs;
+import com.grocery.category.dto.AdminCategoryResponse;
+import com.grocery.category.dto.CreateCategoryRequest;
+import com.grocery.category.dto.ReorderCategoriesRequest;
+import com.grocery.category.dto.UpdateCategoryRequest;
+import com.grocery.common.error.BusinessException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Nối dây cho danh mục: khoá → đọc → gọi hàm pure → ghi. Không có quyết định nghiệp vụ nào ở đây ngoài
+ * "hàm pure báo vi phạm thì ném" (constitution I).
+ * <p>
+ * Mọi thao tác ghi gọi {@link CategoryRepository#lockForWrite} đầu tiên để các quy tắc kiểm-rồi-ghi (trùng
+ * tên, giới hạn, cha–con, slug) đúng khi nhiều người thao tác cùng lúc (research.md R1).
+ */
+@Service
+@Transactional
+public class CategoryService {
+
+	/** Khoá advisory dành riêng cho ghi danh mục. */
+	static final long CATEGORY_WRITE_LOCK = 2_002_001L;
+
+	private static final Logger log = LoggerFactory.getLogger(CategoryService.class);
+
+	private final CategoryRepository repository;
+
+	private final Clock clock;
+
+	CategoryService(CategoryRepository repository, Clock clock) {
+		this.repository = repository;
+		this.clock = clock;
+	}
+
+	// ---------------------------------------------------------------- đọc (quản trị)
+
+	@Transactional(readOnly = true)
+	public List<AdminCategoryResponse> tree() {
+		return adminTree().stream().map(CategoryMapper::toAdmin).toList();
+	}
+
+	@Transactional(readOnly = true)
+	public AdminCategoryResponse get(long id) {
+		return CategoryTree.findById(adminTree(), id)
+			.map(found -> CategoryMapper.toAdmin(found.node()))
+			.orElseThrow(() -> new BusinessException(CategoryErrorCode.CATEGORY_NOT_FOUND));
+	}
+
+	// ---------------------------------------------------------------- ghi
+
+	public AdminCategoryResponse create(CreateCategoryRequest req) {
+		repository.lockForWrite(CATEGORY_WRITE_LOCK);
+
+		Long parentId = req.parentId();
+		throwIf(CategoryRules.checkParent(new ParentCheck(null, false, parentId, parentInfo(parentId))));
+		throwIf(CategoryRules.checkLimits(
+				new LimitCheck(true, repository.count(), null, parentId, repository.countInLevel(parentId))));
+		String nameKey = CategoryNames.key(req.name());
+		failIf(repository.existsByNameKey(nameKey), CategoryErrorCode.CATEGORY_NAME_DUPLICATED);
+
+		String base = Slugs.slugify(req.name());
+		String slug = Slugs.allocate(base, new HashSet<>(repository.findSlugsWithPrefix(base)));
+		int sortOrder = CategoryRules.nextSortOrder(repository.maxSortOrder(parentId));
+
+		Category saved = repository.saveAndFlush(new Category(parentId, req.name(), nameKey, req.description(), slug,
+				sortOrder, Instant.now(clock)));
+		log.info("category.created id={} slug={} parentId={}", saved.getId(), saved.getSlug(), parentId);
+		return CategoryMapper.toAdmin(new CategoryNode(saved.toRow(), List.of()));
+	}
+
+	/** Thứ tự kiểm tra theo contract: tồn tại → version → cha → giới hạn → tên trùng. */
+	public AdminCategoryResponse update(long id, UpdateCategoryRequest req) {
+		repository.lockForWrite(CATEGORY_WRITE_LOCK);
+
+		Category current = repository.findById(id)
+			.orElseThrow(() -> new BusinessException(CategoryErrorCode.CATEGORY_NOT_FOUND));
+		throwIf(CategoryRules.checkVersion(req.version(), current.getVersion()));
+
+		Long parentId = req.parentId();
+		boolean hasChildren = repository.countInLevel(id) > 0;
+		throwIf(CategoryRules.checkParent(new ParentCheck(id, hasChildren, parentId, parentInfo(parentId))));
+		throwIf(CategoryRules.checkLimits(new LimitCheck(false, repository.count(), current.getParentId(), parentId,
+				repository.countInLevel(parentId))));
+		String nameKey = CategoryNames.key(req.name());
+		failIf(repository.existsByNameKeyAndIdNot(nameKey, id), CategoryErrorCode.CATEGORY_NAME_DUPLICATED);
+
+		Placement placement = CategoryRules.placement(current.getParentId(), current.getSortOrder(), parentId,
+				repository.maxSortOrder(parentId));
+		current.update(req.name(), nameKey, req.description(), req.visible(), placement.parentId(),
+				placement.sortOrder(), Instant.now(clock));
+		repository.saveAndFlush(current);
+		log.info("category.updated id={} parentId={} version={}", id, placement.parentId(), current.getVersion());
+		return get(id);
+	}
+
+	/** Ghi lại {@code sort_order} của một cấp; không đổi {@code version}/{@code updatedAt} (research.md R2). */
+	public void reorder(ReorderCategoriesRequest req) {
+		repository.lockForWrite(CATEGORY_WRITE_LOCK);
+
+		Long parentId = req.parentId();
+		throwIf(CategoryRules.checkReorderParent(parentId, parentInfo(parentId)));
+		OrderPlanner.Result plan = OrderPlanner.plan(repository.findIdsInLevel(parentId), req.orderedIds());
+		throwIf(Optional.ofNullable(plan.violation()));
+
+		plan.positions().forEach(repository::updateSortOrder);
+		log.info("category.reordered parentId={} count={}", parentId, plan.positions().size());
+	}
+
+	/** Xoá hẳn; chặn khi còn danh mục con (FR-013, FR-015). */
+	public void delete(long id) {
+		repository.lockForWrite(CATEGORY_WRITE_LOCK);
+
+		Category current = repository.findById(id)
+			.orElseThrow(() -> new BusinessException(CategoryErrorCode.CATEGORY_NOT_FOUND));
+		throwIf(CategoryRules.checkDeletable(repository.countInLevel(id)));
+
+		repository.delete(current);
+		repository.flush();
+		log.info("category.deleted id={} slug={}", id, current.getSlug());
+	}
+
+	// ---------------------------------------------------------------- tiện ích nối dây
+
+	private List<CategoryNode> adminTree() {
+		return CategoryTree.build(repository.findAllRows(), Mode.ADMIN);
+	}
+
+	/** Thông tin cha theo id; {@code null} khi không gửi id hoặc không tìm thấy (hàm pure tự phân biệt). */
+	private ParentInfo parentInfo(Long parentId) {
+		return Optional.ofNullable(parentId)
+			.flatMap(repository::findById)
+			.map(p -> new ParentInfo(p.getId(), p.getParentId()))
+			.orElse(null);
+	}
+
+	private static void throwIf(Optional<RuleViolation> violation) {
+		violation.ifPresent(v -> {
+			throw new BusinessException(v.code(), v.params());
+		});
+	}
+
+	private static void failIf(boolean condition, CategoryErrorCode code) {
+		if (condition) {
+			throw new BusinessException(code);
+		}
+	}
+
+}
