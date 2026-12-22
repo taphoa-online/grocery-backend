@@ -22,6 +22,8 @@ class CategoryLimitIT {
 
 	static final String ADMIN = "/api/admin/categories";
 
+	static final String PUBLIC = "/api/categories";
+
 	static final Duration MAX_LOAD_TIME = Duration.ofSeconds(1);
 
 	@Autowired
@@ -56,6 +58,11 @@ class CategoryLimitIT {
 	@Test
 	void adminTreeOfFiveHundredLoadsWithinOneSecond() {
 		assertThat(loadTime(ADMIN)).isLessThan(MAX_LOAD_TIME);
+	}
+
+	@Test
+	void publicTreeOfFiveHundredLoadsWithinOneSecond() {
+		assertThat(loadTime(PUBLIC)).isLessThan(MAX_LOAD_TIME);
 	}
 
 	/** Lần gọi đầu làm nóng (JIT, kết nối) — đo lần thứ hai, như người dùng mở trang lần kế tiếp. */
