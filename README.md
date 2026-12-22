@@ -60,6 +60,11 @@ chỉ kiểm tra (`ddl-auto: validate`), không bao giờ tự tạo/sửa bản
 
 Xem lịch sử: `docker compose exec postgres psql -U grocery -c 'select version, description, success from flyway_schema_history'`
 
+## Quy ước API
+
+- API nghiệp vụ nằm dưới tiền tố `/api` (vd. `/api/products`).
+- Thời gian lưu và trả về theo UTC (ISO-8601, hậu tố `Z`); frontend tự hiển thị theo giờ Việt Nam.
+
 ## Lệnh khác
 
 | Việc | Lệnh |

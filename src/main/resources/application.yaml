@@ -26,3 +26,12 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+
+  messages:
+    basename: messages
+    encoding: UTF-8
+
+logging:
+  pattern:
+    # Mỗi dòng log có mã truy vết của request (TraceIdFilter) để đối chiếu với traceId trong body lỗi.
+    correlation: "[%X{traceId:-}] "
