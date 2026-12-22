@@ -77,6 +77,19 @@ Xem lịch sử: `docker compose exec postgres psql -U grocery -c 'select versio
 
 - API nghiệp vụ nằm dưới tiền tố `/api` (vd. `/api/products`).
 - Thời gian lưu và trả về theo UTC (ISO-8601, hậu tố `Z`); frontend tự hiển thị theo giờ Việt Nam.
+- Hợp đồng API từng tính năng ở [`docs/api/`](docs/api/), sơ đồ dữ liệu ở [`docs/erd.md`](docs/erd.md).
+
+## API danh mục
+
+| Nhóm | Dùng bởi | Việc |
+|---|---|---|
+| `/api/admin/categories` | `grocery-cms` | Xem cây (gồm danh mục ẩn), tạo, sửa / ẩn hiện / đổi cha (`PUT` kèm `version`), sắp xếp một cấp (`PUT /order`), xoá |
+| `/api/categories` | `grocery-storefront` | Cây danh mục đang hiển thị; chi tiết theo slug (kèm `parent` cho breadcrumb) |
+
+Chi tiết request/response và mã lỗi: [`docs/api/categories.md`](docs/api/categories.md).
+
+> ⚠️ `/api/admin/**` **chưa có đăng nhập** (sẽ làm ở tính năng xác thực). Không deploy công khai cho tới
+> khi có.
 
 ## Lệnh khác
 

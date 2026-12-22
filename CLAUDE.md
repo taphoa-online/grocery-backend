@@ -18,11 +18,16 @@ Backend API (Spring Boot 4, Java 21, PostgreSQL) cho website bán tạp hoá. Ph
 
 ## Cấu trúc
 
-- `com.grocery.common.error` — định dạng lỗi chung; `com.grocery.common.web` — traceId.
+- `com.grocery.common.error` — định dạng lỗi chung; `com.grocery.common.web` — traceId;
+  `com.grocery.common.time` — bean `Clock` UTC (lấy giờ qua `Instant.now(clock)` để test được).
+- `com.grocery.category` — danh mục; `category.domain` chứa toàn bộ hàm pure (không import
+  Spring/Jakarta), `category.dto` chứa request/response.
 - Tính năng nghiệp vụ là package ngang hàng: `com.grocery.product`, `com.grocery.order`, …
 - Migration: `src/main/resources/db/migration/V<số>__<mo_ta_khong_dau>.sql`.
 - Thông điệp tiếng Việt: `src/main/resources/messages.properties`.
-- Test dùng chung: `src/test/java/com/grocery/support/` (`PostgresContainerConfig`, `TestErrorController`).
+- Test dùng chung: `src/test/java/com/grocery/support/` (`PostgresContainerConfig`, `TestErrorController`,
+  `HttpApi` gọi API thật và kiểm định dạng lỗi).
+- Tài liệu: `docs/erd.md` (sơ đồ dữ liệu toàn hệ thống), `docs/api/<tính-năng>.md` (hợp đồng API cho FE).
 
 ## Quy ước bắt buộc
 
@@ -55,3 +60,9 @@ Phần 3 của `~/.claude/feature-checklist.md`. Mỗi khi review ra lỗi hoặ
   trùng mapping) — hãy override phương thức `handle...` tương ứng trong `GlobalExceptionHandler`.
 - Health: liveness **không** kiểm tra database; readiness có. Chỉ mở `health` ra ngoài.
 - Endpoint chỉ dùng cho test đặt trong `src/test` (vd. `TestErrorController` ở `/api/__test`).
+- Tạo/sửa bảng thì cập nhật `docs/erd.md` **và** danh sách bảng trong `MigrationIT.hibernateNeverManagesSchema`
+  cùng commit với migration. Hợp đồng API của tính năng đặt ở `docs/api/` (`specs/` không lên git).
+- Ghi bảng `category` phải đi qua `CategoryService` (mỗi thao tác ghi lấy `pg_advisory_xact_lock` trước)
+  — ghi thẳng bằng repository sẽ phá quy tắc trùng tên / giới hạn / cha–con khi ghi đồng thời.
+- `PUT /order` và `PUT /{id}` cùng controller: đường dẫn cố định thắng `{id}`, không cần regex — giữ
+  `@PathVariable long id` để id không phải số vẫn trả `400 INVALID_TYPE`.
