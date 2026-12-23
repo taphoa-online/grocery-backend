@@ -24,6 +24,14 @@ interface CategoryRepository extends JpaRepository<Category, Long> {
 	@Query(value = "select id from category where id = :id for key share", nativeQuery = true)
 	Long lockForReference(@Param("id") long id);
 
+	/**
+	 * Khoá dòng danh mục trước khi xoá: chờ mọi {@link #lockForReference} đang giữ và chặn các lượt mới. Viết
+	 * native vì {@code PESSIMISTIC_WRITE} của Hibernate trên PostgreSQL là {@code FOR NO KEY UPDATE}, không chặn
+	 * {@code FOR KEY SHARE}.
+	 */
+	@Query(value = "select id from category where id = :id for update", nativeQuery = true)
+	Long lockForDelete(@Param("id") long id);
+
 	boolean existsByNameKey(String nameKey);
 
 	boolean existsByNameKeyAndIdNot(String nameKey, Long id);

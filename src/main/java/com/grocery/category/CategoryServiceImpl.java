@@ -59,10 +59,13 @@ public class CategoryServiceImpl implements CategoryService {
 
 	private final CategoryRepository repository;
 
+	private final CategoryUsage usage;
+
 	private final Clock clock;
 
-	CategoryServiceImpl(CategoryRepository repository, Clock clock) {
+	CategoryServiceImpl(CategoryRepository repository, CategoryUsage usage, Clock clock) {
 		this.repository = repository;
+		this.usage = usage;
 		this.clock = clock;
 	}
 
@@ -163,14 +166,15 @@ public class CategoryServiceImpl implements CategoryService {
 		log.info("category.reordered parentId={} count={}", parentId, positions.size());
 	}
 
-	/** Xoá hẳn; chặn khi còn danh mục con (FR-013, FR-015). */
+	/** Xoá hẳn; chặn khi còn danh mục con hoặc sản phẩm. Phải khoá dòng trước rồi mới đếm sản phẩm. */
 	@Override
 	public void delete(long id) {
 		repository.lockForWrite(CATEGORY_WRITE_LOCK);
 
 		Category current = repository.findById(id)
 			.orElseThrow(() -> new BusinessException(CategoryErrorCode.CATEGORY_NOT_FOUND));
-		throwIf(CategoryRules.checkDeletable(repository.countInLevel(id)));
+		repository.lockForDelete(id);
+		throwIf(CategoryRules.checkDeletable(repository.countInLevel(id), usage.countProducts(id)));
 
 		repository.delete(current);
 		repository.flush();

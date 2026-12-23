@@ -374,6 +374,41 @@ class ProductAdminIT {
 
 	}
 
+	// ================================================================ US6 — xoá
+
+	@Nested
+	class Delete {
+
+		@Test
+		void removesEverywhereAndFreesNameSkuBarcode() {
+			long id = create("Coca", "sku", "C-1", "barcode", "12345678", "stock", 9).assertStatus(201)
+				.json()
+				.get("id")
+				.asLong();
+
+			api.delete(BASE + "/" + id).assertStatus(204);
+
+			api.get(BASE + "/" + id).assertProblem(404, "PRODUCT_NOT_FOUND");
+			api.get("/api/products/coca").assertProblem(404, "PRODUCT_NOT_FOUND");
+			assertThat(slugs(list(""))).isEmpty();
+			assertThat(jdbc.queryForObject("select count(*) from inventory", Long.class)).isZero();
+			api.delete(BASE + "/" + id).assertProblem(404, "PRODUCT_NOT_FOUND");
+			assertThat(create("Coca", "sku", "C-1", "barcode", "12345678").assertStatus(201).json().get("slug").asString())
+				.isEqualTo("coca");
+		}
+
+		@Test
+		void categoryWithProductsCannotBeDeleted() {
+			long id = data.product("coca-an", drinks, false, 0);
+
+			api.delete("/api/admin/categories/" + drinks).assertProblem(409, "CATEGORY_IN_USE");
+
+			api.delete(BASE + "/" + id).assertStatus(204);
+			api.delete("/api/admin/categories/" + drinks).assertStatus(204);
+		}
+
+	}
+
 	@Test
 	void anonymousIsRejectedAndNothingChanges() {
 		HttpApi anonymous = new HttpApi(env.getProperty("local.server.port"));

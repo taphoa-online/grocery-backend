@@ -107,9 +107,9 @@ public final class CategoryRules {
 		return expected == actual ? Optional.empty() : violation(CATEGORY_VERSION_CONFLICT);
 	}
 
-	/** P7 — chỉ xoá được danh mục không còn con (FR-015). */
-	public static Optional<RuleViolation> checkDeletable(long childCount) {
-		return childCount == 0 ? Optional.empty() : violation(CATEGORY_IN_USE);
+	/** P7 — chỉ xoá được danh mục không còn con và không còn sản phẩm, kể cả sản phẩm ẩn (FR-015). */
+	public static Optional<RuleViolation> checkDeletable(long childCount, long productCount) {
+		return childCount == 0 && productCount == 0 ? Optional.empty() : violation(CATEGORY_IN_USE);
 	}
 
 	/**
