@@ -12,7 +12,8 @@ final class CategoryTestData {
 	}
 
 	void clear() {
-		jdbc.execute("TRUNCATE category RESTART IDENTITY");
+		// CASCADE: product có khoá ngoại tới category nên TRUNCATE trần sẽ bị từ chối.
+		jdbc.execute("TRUNCATE category RESTART IDENTITY CASCADE");
 	}
 
 	/** Chèn một danh mục, trả id. {@code name} phải duy nhất; slug và name_key sinh đơn giản từ name. */

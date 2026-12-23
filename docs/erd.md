@@ -36,7 +36,8 @@ Cách đọc ký hiệu: `||` đúng một, `|o` không hoặc một, `o{` khôn
 |---|---|---|
 | `category` | Danh mục 2 cấp | ✅ Đã có (tính năng 002, `V2`) |
 | `admin_account`, `admin_auth_session`, `admin_refresh_token`, `admin_login_attempt` | Tài khoản quản trị (vai trò là một cột), phiên đăng nhập, refresh token, bộ đếm đăng nhập sai | ✅ Đã có (tính năng 003, `V3`) |
-| `product`, `product_image`, `inventory` | Sản phẩm, ảnh, tồn kho | Dự kiến 004 |
+| `product`, `inventory` | Sản phẩm, tồn kho | ✅ Đã có (tính năng 004, `V4`) |
+| `product_image` | Ảnh sản phẩm | Dự kiến 004 (phần 2) |
 | `cart`, `cart_item` | Giỏ hàng | Dự kiến 005 |
 | `orders`, `order_item`, `payment`, `order_status_history` | Đặt hàng, thanh toán | Dự kiến 006 |
 | `customer`, `address` | Tài khoản khách, sổ địa chỉ | Dự kiến 007 |
@@ -61,7 +62,8 @@ Quy ước chung cho mọi bảng:
 - Khoá chính `BIGINT GENERATED ALWAYS AS IDENTITY`.
 - Bảng có chỉnh sửa đồng thời từ quản trị có cột `version` (optimistic lock).
 - Khoá ngoại mặc định `ON DELETE RESTRICT` (không xoá dây chuyền ngầm). Ngoại lệ có chủ đích: phiên và
-  refresh token của 003 `ON DELETE CASCADE` theo cha (dữ liệu phụ, không có giá trị khi cha đã xoá).
+  refresh token của 003, tồn kho của 004 `ON DELETE CASCADE` theo cha (dữ liệu phụ, không có giá trị khi cha
+  đã xoá).
 - Chỉ đổi schema bằng migration mới; migration đã merge không sửa.
 
 ## 3. Chi tiết các bảng đã có
@@ -147,3 +149,42 @@ erDiagram
 - Index: `admin_auth_session(account_id)`, `admin_auth_session(expires_at)`,
   `admin_login_attempt(last_failed_at)`.
 - Job hằng giờ xoá phiên đã kết thúc quá 7 ngày (thẻ đi theo) và lượt sai cũ quá 7 ngày không còn khoá.
+
+### Sản phẩm và tồn kho — `V4__tao_bang_san_pham.sql` (tính năng 004)
+
+```mermaid
+erDiagram
+    category ||--o{ product : "category_id (RESTRICT)"
+    product ||--|| inventory : "product_id (CASCADE)"
+    product {
+        BIGINT id PK
+        BIGINT category_id FK "danh mục gốc hoặc con"
+        VARCHAR name "1–200, đã chuẩn hoá"
+        VARCHAR name_key UK "khoá so trùng (chữ thường, NFC)"
+        VARCHAR slug UK "không đổi"
+        VARCHAR description "≤ 5000, NULL được"
+        VARCHAR unit "đơn vị bán, ≤ 30"
+        VARCHAR brand "≤ 100, NULL được"
+        VARCHAR sku UK "chữ hoa, ≤ 50"
+        VARCHAR barcode UK "8–14 chữ số, NULL được"
+        BIGINT price "VND, 1 – 1 tỷ"
+        BOOLEAN visible
+        TEXT search_text "tên bỏ dấu + SKU + mã vạch"
+        BIGINT version "optimistic lock"
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+    inventory {
+        BIGINT product_id PK "cũng là FK"
+        INTEGER quantity "0 – 1.000.000"
+        BIGINT version "optimistic lock riêng"
+        TIMESTAMPTZ updated_at
+    }
+```
+
+- Dòng `inventory` tạo cùng transaction với `product` nên quan hệ luôn 1–1. `version` của hai bảng độc lập:
+  đổi tồn kho không làm form sửa sản phẩm bị báo xung đột và ngược lại.
+- SKU để trống khi tạo thì ứng dụng sinh `SP` + 6 chữ số từ sequence `product_sku_seq` (có thể nhảy số).
+- Index `(category_id, id)`: danh sách theo danh mục, mới nhất trước.
+- Khách chỉ thấy sản phẩm `visible` thuộc danh mục hiển thị với khách; quy tắc nằm ở hàm pure
+  `CategoryScopes`, không viết lại trong SQL.
