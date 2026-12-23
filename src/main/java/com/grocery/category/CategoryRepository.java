@@ -17,6 +17,13 @@ interface CategoryRepository extends JpaRepository<Category, Long> {
 	@Query(value = "select 1 from (select pg_advisory_xact_lock(:key)) as l", nativeQuery = true)
 	Integer lockForWrite(@Param("key") long key);
 
+	/**
+	 * Giữ dòng danh mục không bị xoá tới hết transaction (không cản sửa tên, sắp xếp); {@code null} nếu không
+	 * tồn tại. Viết native vì khoá JPA không có mức {@code KEY SHARE}.
+	 */
+	@Query(value = "select id from category where id = :id for key share", nativeQuery = true)
+	Long lockForReference(@Param("id") long id);
+
 	boolean existsByNameKey(String nameKey);
 
 	boolean existsByNameKeyAndIdNot(String nameKey, Long id);

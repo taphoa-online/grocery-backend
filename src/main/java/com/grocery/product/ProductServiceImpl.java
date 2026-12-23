@@ -1,0 +1,162 @@
+package com.grocery.product;
+
+import com.grocery.category.CategoryService;
+import com.grocery.common.error.BusinessException;
+import com.grocery.common.error.RuleViolation;
+import com.grocery.common.text.Slugs;
+import com.grocery.common.text.Texts;
+import com.grocery.common.web.PageResponse;
+import com.grocery.product.domain.ProductMapper;
+import com.grocery.product.domain.ProductRow;
+import com.grocery.product.domain.ProductRules;
+import com.grocery.product.domain.ProductSearch;
+import com.grocery.product.domain.Skus;
+import com.grocery.product.domain.StockRow;
+import com.grocery.product.dto.AdminProductListItem;
+import com.grocery.product.dto.AdminProductResponse;
+import com.grocery.product.dto.CreateProductRequest;
+import com.grocery.product.dto.ProductFilter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * Nối dây cho sản phẩm: khoá → đọc → gọi hàm pure → ghi (constitution I).
+ * <p>
+ * Thứ tự khoá luôn là: khoá ghi sản phẩm → dòng danh mục. Giữ đúng thứ tự này để không khoá chéo.
+ */
+@Service
+@Transactional
+public class ProductServiceImpl implements ProductService {
+
+	/** Khoá advisory dành riêng cho ghi sản phẩm. */
+	static final long PRODUCT_WRITE_LOCK = 2_004_001L;
+
+	/** Slug dùng khi tên không còn ký tự chữ/số nào (vd. chỉ có emoji). */
+	private static final String SLUG_FALLBACK = "san-pham";
+
+	private static final Logger log = LoggerFactory.getLogger(ProductServiceImpl.class);
+
+	private final ProductRepository products;
+
+	private final InventoryRepository inventories;
+
+	private final CategoryService categories;
+
+	private final Clock clock;
+
+	ProductServiceImpl(ProductRepository products, InventoryRepository inventories, CategoryService categories,
+			Clock clock) {
+		this.products = products;
+		this.inventories = inventories;
+		this.categories = categories;
+		this.clock = clock;
+	}
+
+	// ---------------------------------------------------------------- đọc (quản trị)
+
+	@Transactional(readOnly = true)
+	@Override
+	public PageResponse<AdminProductListItem> list(ProductFilter filter, int page, int size) {
+		Long categoryId = filter.categoryId();
+		Set<Long> scope = categoryId == null ? Set.of() : categories.adminScope(categoryId);
+		Page<Product> found = products.search(categoryId == null, scope, filter.visible(),
+				ProductSearch.likePattern(filter.keyword()), newestFirst(page, size));
+
+		Map<Long, StockRow> stocks = stocksOf(found.getContent());
+		Map<Long, String> names = categories.names();
+		List<AdminProductListItem> items = found.getContent()
+			.stream()
+			.map(Product::toRow)
+			.map(p -> ProductMapper.toAdminItem(p, stocks.get(p.id()), names.get(p.categoryId())))
+			.toList();
+		return PageResponse.of(items, page, size, found.getTotalElements());
+	}
+
+	@Transactional(readOnly = true)
+	@Override
+	public AdminProductResponse get(long id) {
+		return toAdmin(find(id));
+	}
+
+	// ---------------------------------------------------------------- ghi
+
+	@Override
+	public AdminProductResponse create(CreateProductRequest req) {
+		products.lockForWrite(PRODUCT_WRITE_LOCK);
+
+		throwIf(ProductRules.checkCategory(categories.lockForReference(req.categoryId())));
+		String nameKey = Texts.key(req.name());
+		throwIf(ProductRules.checkDuplicates(products.existsByNameKey(nameKey),
+				req.sku() != null && products.existsBySku(req.sku()),
+				req.barcode() != null && products.existsByBarcode(req.barcode())));
+
+		String sku = req.sku() != null ? req.sku() : nextFreeSku();
+		String base = Slugs.slugify(req.name(), SLUG_FALLBACK);
+		String slug = Slugs.allocate(base, new HashSet<>(products.findSlugsWithPrefix(base)));
+		Instant now = Instant.now(clock);
+		Product saved = products.saveAndFlush(new Product(
+				new Product.Details(req.categoryId(), req.name(), req.description(), req.unit(), req.brand(), sku,
+						req.barcode(), req.price().longValueExact(), req.visible()),
+				nameKey, slug, ProductSearch.searchText(req.name(), sku, req.barcode()), now));
+		inventories.saveAndFlush(new Inventory(saved.getId(), req.stock().intValueExact(), now));
+
+		log.info("product.created id={} sku={} slug={} categoryId={}", saved.getId(), sku, slug, req.categoryId());
+		return toAdmin(saved);
+	}
+
+	// ---------------------------------------------------------------- tiện ích nối dây
+
+	private Product find(long id) {
+		return products.findById(id).orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
+	}
+
+	/** Số từ sequence có thể trùng mã quản trị viên đã nhập tay → lấy số kế tiếp. */
+	private String nextFreeSku() {
+		String sku;
+		do {
+			sku = Skus.generate(products.nextSkuNumber());
+		}
+		while (products.existsBySku(sku));
+		return sku;
+	}
+
+	private AdminProductResponse toAdmin(Product product) {
+		ProductRow row = product.toRow();
+		return ProductMapper.toAdmin(row, stocksOf(List.of(product)).get(row.id()),
+				categories.names().get(row.categoryId()));
+	}
+
+	/** Tồn kho của cả trang trong một truy vấn (không N+1). */
+	private Map<Long, StockRow> stocksOf(List<Product> page) {
+		return inventories.findAllById(page.stream().map(Product::getId).toList())
+			.stream()
+			.collect(Collectors.toMap(Inventory::getProductId, Inventory::toRow));
+	}
+
+	/** Id tăng dần theo thời điểm tạo nên sắp theo id giảm dần = mới nhất trước, và luôn ổn định. */
+	private static Pageable newestFirst(int page, int size) {
+		return PageRequest.of(page - 1, size, Sort.by(Sort.Direction.DESC, "id"));
+	}
+
+	private static void throwIf(Optional<RuleViolation> violation) {
+		violation.ifPresent(v -> {
+			throw new BusinessException(v.code(), v.params());
+		});
+	}
+
+}

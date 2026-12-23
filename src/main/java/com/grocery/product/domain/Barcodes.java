@@ -13,8 +13,7 @@ public final class Barcodes {
 
 	/** Cắt khoảng trắng đầu cuối; rỗng → {@code null} (không có mã vạch). */
 	public static String normalize(String raw) {
-		String text = Texts.normalize(raw);
-		return text == null || text.isEmpty() ? null : text;
+		return Texts.normalizeToNull(raw);
 	}
 
 }

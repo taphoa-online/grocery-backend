@@ -1,0 +1,25 @@
+package com.grocery.product;
+
+import com.grocery.common.web.PageResponse;
+import com.grocery.product.dto.AdminProductListItem;
+import com.grocery.product.dto.AdminProductResponse;
+import com.grocery.product.dto.CreateProductRequest;
+import com.grocery.product.dto.ProductFilter;
+
+/**
+ * Hợp đồng nghiệp vụ sản phẩm. Cài đặt ở {@link ProductServiceImpl}.
+ * <p>
+ * Tạo / sửa / xoá sản phẩm phải đi qua đây (không ghi thẳng bằng repository) vì mỗi thao tác lấy khoá advisory
+ * trước khi kiểm trùng.
+ */
+public interface ProductService {
+
+	/** Mới nhất trước. {@code page} tính từ 1. */
+	PageResponse<AdminProductListItem> list(ProductFilter filter, int page, int size);
+
+	AdminProductResponse get(long id);
+
+	/** Thứ tự kiểm tra theo hợp đồng: danh mục → trùng tên → trùng SKU → trùng mã vạch. */
+	AdminProductResponse create(CreateProductRequest req);
+
+}
