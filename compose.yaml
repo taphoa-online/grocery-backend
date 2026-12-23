@@ -1,4 +1,4 @@
-# PostgreSQL cho môi trường phát triển local.
+# PostgreSQL và kho ảnh cho môi trường phát triển local.
 # Chạy:   docker compose up -d      (chờ `docker compose ps` báo healthy)
 # Reset:  docker compose down -v    (xoá toàn bộ dữ liệu)
 # Biến cấu hình đọc từ file .env (xem .env.example); không có .env thì dùng giá trị mặc định.
@@ -19,5 +19,26 @@ services:
       timeout: 3s
       retries: 10
 
+  # Kho ảnh sản phẩm: Silo, nhánh cộng đồng của MinIO (API S3, biến MINIO_*). Image MinIO chính thức không còn
+  # tải được. Đổi phiên bản thì đổi cả ImageStoreContainerConfig (test).
+  # Chỉ mở cổng ở 127.0.0.1: khách xem ảnh qua backend, không bao giờ truy cập thẳng kho.
+  image-store:
+    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${IMAGE_STORE_ACCESS_KEY:-grocery}
+      MINIO_ROOT_PASSWORD: ${IMAGE_STORE_SECRET_KEY:-grocery-local}
+    ports:
+      - "127.0.0.1:${IMAGE_STORE_HOST_PORT:-9000}:9000"
+      - "127.0.0.1:${IMAGE_STORE_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - grocery-images:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   grocery-pgdata:
+  grocery-images:

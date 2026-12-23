@@ -31,7 +31,26 @@ spring:
     basename: messages
     encoding: UTF-8
 
+  # Tải ảnh sản phẩm: 5MB mỗi tệp, cộng phần bao của multipart. Vượt → 413 PAYLOAD_TOO_LARGE.
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+server:
+  tomcat:
+    # Đọc bỏ tối đa 20MB của yêu cầu quá cỡ để client nhận được lỗi 413 thay vì bị ngắt kết nối.
+    max-swallow-size: 20MB
+
 grocery:
+  # Kho ảnh sản phẩm tương thích S3 (tính năng 004). Mặc định chỉ dành cho local (compose.yaml).
+  image-store:
+    endpoint: ${IMAGE_STORE_ENDPOINT:http://localhost:9000}
+    region: us-east-1
+    access-key: ${IMAGE_STORE_ACCESS_KEY:grocery}
+    secret-key: ${IMAGE_STORE_SECRET_KEY:grocery-local}
+    bucket: ${IMAGE_STORE_BUCKET:product-images}
+
   # Đăng nhập quản trị (tính năng 003, research R14). Bí mật chỉ đọc từ biến môi trường / .env.
   auth:
     jwt:
