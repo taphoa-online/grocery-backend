@@ -2,7 +2,7 @@ package com.grocery.product.image;
 
 import com.grocery.common.error.BusinessException;
 import com.grocery.product.ProductErrorCode;
-import com.grocery.product.image.ImageStore.StoredFile;
+import com.grocery.product.image.domain.StoredFile;
 import com.grocery.support.ImageStoreContainerConfig;
 import com.grocery.support.PostgresContainerConfig;
 import org.junit.jupiter.api.BeforeEach;

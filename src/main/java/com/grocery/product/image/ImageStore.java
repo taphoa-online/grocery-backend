@@ -1,6 +1,7 @@
 package com.grocery.product.image;
 
-import java.time.Instant;
+import com.grocery.product.image.domain.StoredFile;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -20,8 +21,5 @@ public interface ImageStore {
 	void delete(String fileName);
 
 	List<StoredFile> list();
-
-	record StoredFile(String fileName, Instant lastModified) {
-	}
 
 }

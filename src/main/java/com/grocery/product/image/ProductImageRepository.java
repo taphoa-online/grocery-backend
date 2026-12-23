@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 interface ProductImageRepository extends JpaRepository<ProductImage, Long> {
 
@@ -32,6 +33,9 @@ interface ProductImageRepository extends JpaRepository<ProductImage, Long> {
 	List<ProductImage> findOrdered(@Param("productIds") Collection<Long> productIds);
 
 	Optional<ProductImage> findByIdAndProductId(long id, long productId);
+
+	@Query("select i.fileName from ProductImage i")
+	Set<String> findAllFileNames();
 
 	@Modifying
 	@Query("update ProductImage i set i.sortOrder = :sortOrder where i.id = :id")

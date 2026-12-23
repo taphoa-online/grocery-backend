@@ -43,6 +43,10 @@ server:
     max-swallow-size: 20MB
 
 grocery:
+  # Các job chạy theo lịch (AuthCleanupJob, ImageCleanupJob); chỉ tắt trong test.
+  scheduling:
+    enabled: true
+
   # Kho ảnh sản phẩm tương thích S3 (tính năng 004). Mặc định chỉ dành cho local (compose.yaml).
   image-store:
     endpoint: ${IMAGE_STORE_ENDPOINT:http://localhost:9000}
@@ -72,8 +76,6 @@ grocery:
       lock-duration: 15m
     cleanup:
       retention: 7d
-      # Job dọn chạy mỗi giờ (AuthCleanupJob); chỉ tắt trong test.
-      scheduled: true
     bootstrap:
       # Tài khoản quản trị đầu tiên, chỉ tạo khi chưa có tài khoản nào. Thiếu thì bỏ qua (app vẫn chạy).
       email: ${ADMIN_BOOTSTRAP_EMAIL:}

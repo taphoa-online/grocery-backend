@@ -4,9 +4,6 @@ import com.grocery.auth.domain.CleanupPolicy;
 import com.grocery.auth.domain.CleanupPolicy.Cutoffs;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -54,14 +51,6 @@ public class AuthCleanupJob {
 				cutoffs.lastRefreshedBefore()));
 		int deletedAttempts = tx.execute(s -> attempts.deleteStale(cutoffs.endedBefore(), cutoffs.now()));
 		log.info("auth.cleanup deletedSessions={} deletedAttempts={}", deletedSessions, deletedAttempts);
-	}
-
-	/** Tắt được bằng {@code grocery.auth.cleanup.scheduled=false} (test gọi {@link #cleanup()} trực tiếp). */
-	@Configuration(proxyBeanMethods = false)
-	@EnableScheduling
-	@ConditionalOnBooleanProperty(name = "grocery.auth.cleanup.scheduled", matchIfMissing = true)
-	static class SchedulingConfig {
-
 	}
 
 }
