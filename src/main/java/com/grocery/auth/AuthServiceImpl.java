@@ -14,6 +14,10 @@ import com.grocery.auth.domain.BootstrapDecision.SkipExists;
 import com.grocery.auth.domain.BootstrapDecision.SkipInvalid;
 import com.grocery.auth.domain.BootstrapDecision.SkipMissing;
 import com.grocery.auth.domain.Emails;
+import com.grocery.auth.domain.LoginThrottle;
+import com.grocery.auth.domain.LoginThrottle.Locked;
+import com.grocery.auth.domain.LoginThrottle.ThrottlePolicy;
+import com.grocery.auth.domain.LoginThrottle.ThrottleState;
 import com.grocery.auth.domain.RefreshDecision;
 import com.grocery.auth.domain.RefreshDecision.Decision;
 import com.grocery.auth.domain.RefreshDecision.Reject;
@@ -26,6 +30,7 @@ import com.grocery.auth.domain.SessionPolicy;
 import com.grocery.auth.domain.SessionPolicy.SessionPolicyConfig;
 import com.grocery.auth.dto.TokenResponse;
 import com.grocery.common.error.BusinessException;
+import com.grocery.common.error.ErrorHeaders;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -35,6 +40,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -59,6 +66,8 @@ class AuthServiceImpl implements AuthService {
 
 	private final AdminRefreshTokenRepository refreshTokens;
 
+	private final LoginAttemptRepository attempts;
+
 	private final TokenIssuer issuer;
 
 	private final PasswordEncoder passwordEncoder;
@@ -66,6 +75,8 @@ class AuthServiceImpl implements AuthService {
 	private final Clock clock;
 
 	private final SessionPolicyConfig sessionPolicy;
+
+	private final ThrottlePolicy throttlePolicy;
 
 	private final TransactionTemplate tx;
 
@@ -75,15 +86,17 @@ class AuthServiceImpl implements AuthService {
 	private final String dummyHash;
 
 	AuthServiceImpl(AdminAccountRepository accounts, AdminAuthSessionRepository sessions,
-			AdminRefreshTokenRepository refreshTokens, TokenIssuer issuer, PasswordEncoder passwordEncoder,
+			AdminRefreshTokenRepository refreshTokens, LoginAttemptRepository attempts, TokenIssuer issuer, PasswordEncoder passwordEncoder,
 			Clock clock, AuthProperties properties, PlatformTransactionManager transactionManager) {
 		this.accounts = accounts;
 		this.sessions = sessions;
 		this.refreshTokens = refreshTokens;
+		this.attempts = attempts;
 		this.issuer = issuer;
 		this.passwordEncoder = passwordEncoder;
 		this.clock = clock;
 		this.sessionPolicy = properties.session().toPolicy();
+		this.throttlePolicy = properties.login().toPolicy();
 		this.tx = new TransactionTemplate(transactionManager);
 		this.readTx = new TransactionTemplate(transactionManager);
 		this.readTx.setReadOnly(true);
@@ -92,12 +105,21 @@ class AuthServiceImpl implements AuthService {
 
 	// ---------------------------------------------------------------- đăng nhập
 
+	/**
+	 * Ba bước (research R9): (1) đọc nhanh trạng thái khoá — đang khoá thì từ chối ngay, không so mật khẩu;
+	 * (2) so mật khẩu NGOÀI transaction; (3) sai → ghi lượt sai dưới khoá dòng, đúng → xoá bộ đếm cùng lúc mở
+	 * phiên. Email không có tài khoản cũng bị đếm và khoá y hệt (FR-018).
+	 */
 	@Override
 	public Tokens login(String email, String password) {
-		AdminAccount account = readTx.execute(s -> accounts.findByEmail(email).orElse(null));
+		AdminAccount account = readTx.execute(s -> {
+			rejectIfLocked(email, attempts.findById(email).map(LoginAttempt::toState).orElse(null));
+			return accounts.findByEmail(email).orElse(null);
+		});
 		boolean matches = passwordMatches(account, password);
 		AccountStatus status = account == null ? null : account.getStatus();
 		if (AuthRules.loginOutcome(status, matches) != LoginOutcome.SUCCESS) {
+			recordFailure(email);
 			log.info("auth.login.failed email={}", Emails.mask(email));
 			throw new BusinessException(AuthErrorCode.AUTH_INVALID_CREDENTIALS);
 		}
@@ -105,6 +127,7 @@ class AuthServiceImpl implements AuthService {
 		String upgradedHash = passwordEncoder.upgradeEncoding(account.getPasswordHash())
 				? passwordEncoder.encode(password) : null;
 		Tokens tokens = tx.execute(s -> {
+			clearFailures(email);
 			Instant now = clock.instant();
 			AdminAccount current = accounts.findById(account.getId()).orElseThrow();
 			current.recordLogin(now);
@@ -115,6 +138,44 @@ class AuthServiceImpl implements AuthService {
 		});
 		log.info("auth.login.success email={}", Emails.mask(email));
 		return tokens;
+	}
+
+	// ---------------------------------------------------------------- tạm khoá khi sai nhiều lần (P4)
+
+	private void rejectIfLocked(String email, ThrottleState state) {
+		if (LoginThrottle.check(state, clock.instant()) instanceof Locked locked) {
+			throw lockedError(locked.until());
+		}
+	}
+
+	/** Ghi một lượt sai dưới khoá dòng; song song cũng không đếm thiếu. Vừa bị người khác khoá → báo khoá. */
+	private void recordFailure(String email) {
+		tx.executeWithoutResult(s -> {
+			Instant now = clock.instant();
+			attempts.insertIfAbsent(email, now);
+			LoginAttempt attempt = attempts.findByEmailForUpdate(email).orElseThrow();
+			rejectIfLocked(email, attempt.toState());
+			ThrottleState next = LoginThrottle.onFailure(attempt.toState(), now, throttlePolicy);
+			attempt.apply(next, now);
+			if (next.lockedUntil() != null) {
+				log.warn("auth.login.locked email={} until={}", Emails.mask(email), next.lockedUntil());
+			}
+		});
+	}
+
+	/** Gọi trong transaction: đúng mật khẩu → xoá bộ đếm (nếu ngay lúc đó đã bị khoá thì vẫn từ chối). */
+	private void clearFailures(String email) {
+		attempts.findByEmailForUpdate(email).ifPresent(attempt -> {
+			rejectIfLocked(email, attempt.toState());
+			attempts.delete(attempt);
+		});
+	}
+
+	private BusinessException lockedError(Instant until) {
+		long retryAfter = LoginThrottle.retryAfterSeconds(until, clock.instant());
+		return new BusinessException(AuthErrorCode.AUTH_LOGIN_LOCKED,
+				Map.of("retryAt", until.truncatedTo(ChronoUnit.SECONDS).toString(),
+						ErrorHeaders.RETRY_AFTER_SECONDS, retryAfter));
 	}
 
 	private boolean passwordMatches(AdminAccount account, String password) {

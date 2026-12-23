@@ -116,7 +116,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(BusinessException.class)
 	ResponseEntity<Object> handleBusiness(BusinessException ex, WebRequest request) {
 		String detail = MessageTemplates.fill(message(ex.errorCode().messageKey(), null), ex.params());
-		return respond(ex.errorCode(), detail, List.of(), null, request);
+		HttpHeaders headers = new HttpHeaders();
+		ErrorHeaders.from(ex.params()).forEach(headers::set);
+		return respond(ex.errorCode(), detail, List.of(), headers, request);
 	}
 
 	@ExceptionHandler(Exception.class)

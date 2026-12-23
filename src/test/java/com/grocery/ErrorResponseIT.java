@@ -149,6 +149,16 @@ class ErrorResponseIT {
 
 		r.assertProblem(409, "TEST_CONFLICT");
 		assertThat(r.json.get("title").asString()).isEqualTo("Conflict");
+		assertThat(r.response.headers().firstValue("Retry-After")).isEmpty();
+	}
+
+	@Test
+	void businessExceptionCanCarryRetryAfter() throws Exception {
+		Result r = send("GET", "/api/__test/business-retry", null, null, null);
+
+		r.assertProblem(409, "TEST_CONFLICT");
+		assertThat(r.response.headers().firstValue("Retry-After")).contains("120");
+		assertThat(r.body).doesNotContain("retryAfterSeconds");
 	}
 
 	// ---------------------------------------------------------------- traceId, timestamp

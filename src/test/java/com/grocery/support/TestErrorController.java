@@ -1,6 +1,7 @@
 package com.grocery.support;
 
 import com.grocery.common.error.BusinessException;
+import com.grocery.common.error.ErrorHeaders;
 import com.grocery.common.error.ErrorCodeSpec;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -64,6 +65,12 @@ public class TestErrorController {
 	@GetMapping("/business")
 	public String business() {
 		throw new BusinessException(TestErrorCode.TEST_CONFLICT, Map.of("ten", "Mì gói"));
+	}
+
+	@GetMapping("/business-retry")
+	public String businessRetry() {
+		throw new BusinessException(TestErrorCode.TEST_CONFLICT,
+				Map.of(ErrorHeaders.RETRY_AFTER_SECONDS, 120L));
 	}
 
 }
