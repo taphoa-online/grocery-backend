@@ -4,6 +4,8 @@ import com.grocery.auth.domain.AdminMapper.AdminMe;
 import com.grocery.auth.domain.BootstrapDecision.BootstrapConfig;
 import com.grocery.auth.dto.TokenResponse;
 
+import java.util.UUID;
+
 /** Đăng nhập quản trị (contracts/auth-admin.md). Lỗi nghiệp vụ ném {@code BusinessException(AuthErrorCode)}. */
 public interface AuthService {
 
@@ -26,6 +28,12 @@ public interface AuthService {
 	void logout(String rawRefreshToken);
 
 	AdminMe me(long accountId);
+
+	/**
+	 * Đổi mật khẩu: giữ phiên {@code currentSessionId}, thu hồi mọi phiên khác của tài khoản. Sai mật khẩu hiện
+	 * tại được tính vào bộ đếm tạm khoá như đăng nhập sai.
+	 */
+	void changePassword(long accountId, UUID currentSessionId, String currentPassword, String newPassword);
 
 	/** Tạo tài khoản quản trị đầu tiên khi chưa có (research R11). */
 	void bootstrapAdmin(BootstrapConfig config);

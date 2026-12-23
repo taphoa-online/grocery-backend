@@ -1,9 +1,11 @@
 package com.grocery.auth;
 
 import com.grocery.auth.AuthService.Tokens;
+import com.grocery.auth.domain.AccessTokenClaims;
 import com.grocery.auth.domain.AdminMapper.AdminMe;
 import com.grocery.auth.domain.RefreshCookieSpec;
 import com.grocery.auth.domain.RefreshCookieSpec.CookieSpec;
+import com.grocery.auth.dto.ChangePasswordRequest;
 import com.grocery.auth.dto.LoginRequest;
 import com.grocery.auth.dto.TokenResponse;
 import com.grocery.common.error.BusinessException;
@@ -17,9 +19,12 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
 
 /** Đăng nhập quản trị (contracts/auth-admin.md). Chỉ nối dây: đọc request → gọi service → ghi cookie. */
 @RestController
@@ -70,6 +75,17 @@ class AuthController {
 	@GetMapping("/me")
 	AdminMe me(@AuthenticationPrincipal Jwt jwt) {
 		return service.me(accountId(jwt));
+	}
+
+	@PutMapping("/password")
+	ResponseEntity<Void> changePassword(@AuthenticationPrincipal Jwt jwt,
+			@Valid @RequestBody ChangePasswordRequest request) {
+		service.changePassword(accountId(jwt), sessionId(jwt), request.currentPassword(), request.newPassword());
+		return ResponseEntity.noContent().build();
+	}
+
+	static UUID sessionId(Jwt jwt) {
+		return UUID.fromString(jwt.getClaimAsString(AccessTokenClaims.SESSION_ID));
 	}
 
 	static long accountId(Jwt jwt) {

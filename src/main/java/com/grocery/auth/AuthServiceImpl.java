@@ -292,6 +292,38 @@ class AuthServiceImpl implements AuthService {
 			.orElseThrow(() -> new BusinessException(AuthErrorCode.AUTH_REQUIRED)));
 	}
 
+	// ---------------------------------------------------------------- đổi mật khẩu
+
+	@Override
+	public void changePassword(long accountId, UUID currentSessionId, String currentPassword, String newPassword) {
+		AdminAccount account = readTx.execute(s -> {
+			AdminAccount a = accounts.findById(accountId)
+				.filter(found -> found.getStatus() == AccountStatus.ACTIVE)
+				.orElseThrow(() -> new BusinessException(AuthErrorCode.AUTH_REQUIRED));
+			rejectIfLocked(a.getEmail(), attempts.findById(a.getEmail()).map(LoginAttempt::toState).orElse(null));
+			return a;
+		});
+		String email = account.getEmail();
+		boolean matches = passwordEncoder.matches(currentPassword, account.getPasswordHash());
+		Optional<AuthErrorCode> error = AuthRules.checkPasswordChange(matches, currentPassword, newPassword);
+		if (error.isPresent()) {
+			if (error.get() == AuthErrorCode.AUTH_CURRENT_PASSWORD_INCORRECT) {
+				recordFailure(email);
+				log.info("auth.password.change_failed email={}", Emails.mask(email));
+			}
+			throw new BusinessException(error.get());
+		}
+		String newHash = passwordEncoder.encode(newPassword);
+		int revoked = tx.execute(s -> {
+			Instant now = clock.instant();
+			AdminAccount current = accounts.findByIdForUpdate(accountId).orElseThrow();
+			clearFailures(email);
+			current.changePassword(newHash, now);
+			return sessions.revokeAllExcept(accountId, currentSessionId, RevokeReason.PASSWORD_CHANGED, now);
+		});
+		log.info("auth.password.changed email={} revokedSessions={}", Emails.mask(email), revoked);
+	}
+
 	// ---------------------------------------------------------------- tài khoản ban đầu
 
 	@Override
