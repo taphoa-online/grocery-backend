@@ -7,6 +7,10 @@ grocery:
       secret: a2hvYS1reS1qd3QtY2hpLWR1bmctY2hvLXRlc3QtMDAwMQ==
     cookie:
       secure: false
+    cleanup:
+      # Không chạy job dọn theo lịch trong test (context được cache chạy song song sẽ xoá chen dữ liệu
+      # của AuthCleanupIT); AuthCleanupIT gọi job trực tiếp.
+      scheduled: false
     bootstrap:
       email: admin@test.local
       name: Quản trị test

@@ -28,4 +28,12 @@ interface AdminAuthSessionRepository extends JpaRepository<AdminAuthSession, UUI
 	int revokeAllExcept(@Param("accountId") long accountId, @Param("keep") UUID keepSessionId,
 			@Param("reason") RevokeReason reason, @Param("now") Instant now);
 
+	/** Xoá phiên đã kết thúc trước mốc (thu hồi / hết hạn tuyệt đối / bỏ dở); refresh token xoá theo cascade. */
+	@Modifying
+	@Query(value = """
+			delete from admin_auth_session
+			where revoked_at < :endedBefore or expires_at < :endedBefore or last_refreshed_at < :lastRefreshedBefore
+			""", nativeQuery = true)
+	int deleteEnded(@Param("endedBefore") Instant endedBefore, @Param("lastRefreshedBefore") Instant lastRefreshedBefore);
+
 }
