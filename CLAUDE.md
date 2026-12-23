@@ -85,3 +85,6 @@ Phần 3 của `~/.claude/feature-checklist.md`. Mỗi khi review ra lỗi hoặ
 - Boot 4 đổi tên starter: `spring-boot-starter-security-oauth2-resource-server` (+ `-test`).
 - File `.env` nạp dạng `.properties` → đọc ISO-8859-1: chữ có dấu phải viết `\uXXXX`. Cấu hình test viết
   YAML (UTF-8) nên test không bắt được lỗi này.
+- Bean `Clock` làm tròn **micro giây** (PostgreSQL chỉ lưu µs; Linux cho ns). Đừng thay bằng
+  `Clock.systemUTC()` trần: trên CI/server Linux, thời gian trả ngay sau khi ghi sẽ lệch với khi đọc lại.
+  Mac chỉ cho µs nên chạy local không lộ lỗi — CI (Linux) là nơi bắt được.
