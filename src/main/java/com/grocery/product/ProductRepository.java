@@ -33,6 +33,8 @@ interface ProductRepository extends JpaRepository<Product, Long> {
 	@Query("select p.slug from Product p where p.slug = :base or p.slug like concat(:base, '-%')")
 	List<String> findSlugsWithPrefix(@Param("base") String base);
 
+	long countByCategoryId(long categoryId);
+
 	Optional<Product> findBySlug(String slug);
 
 	@Query(value = "select nextval('product_sku_seq')", nativeQuery = true)

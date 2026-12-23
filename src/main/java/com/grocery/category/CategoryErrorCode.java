@@ -26,7 +26,7 @@ public enum CategoryErrorCode implements ErrorCodeSpec {
 	/** Danh sách sắp xếp thiếu, thừa, lặp, khác cấp, hoặc cha là danh mục con. */
 	CATEGORY_ORDER_INVALID(422),
 
-	/** Xoá danh mục còn danh mục con (sau này: còn sản phẩm). */
+	/** Xoá danh mục còn danh mục con hoặc còn sản phẩm. */
 	CATEGORY_IN_USE(409),
 
 	/** Vượt giới hạn tổng số danh mục hoặc số con mỗi danh mục gốc. Tham số {@code max}. */

@@ -191,6 +191,17 @@ public class ProductServiceImpl implements ProductService {
 		return get(id);
 	}
 
+	/** Dòng tồn kho tự xoá theo nhờ {@code ON DELETE CASCADE}. */
+	@Override
+	public void delete(long id) {
+		products.lockForWrite(PRODUCT_WRITE_LOCK);
+
+		Product current = find(id);
+		products.delete(current);
+		products.flush();
+		log.info("product.deleted id={} sku={} slug={}", id, current.toRow().sku(), current.toRow().slug());
+	}
+
 	// ---------------------------------------------------------------- tiện ích nối dây
 
 	private Product find(long id) {

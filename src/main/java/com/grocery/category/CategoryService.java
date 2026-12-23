@@ -45,7 +45,7 @@ public interface CategoryService {
 	/** Ghi lại {@code sort_order} của một cấp; không đổi {@code version}/{@code updatedAt}. */
 	void reorder(ReorderCategoriesRequest req);
 
-	/** Xoá hẳn; chặn khi còn danh mục con (FR-013, FR-015). */
+	/** Xoá hẳn; chặn khi còn danh mục con hoặc sản phẩm (FR-013, FR-015). */
 	void delete(long id);
 
 	// ---------------------------------------------------------------- cho tính năng khác (sản phẩm)

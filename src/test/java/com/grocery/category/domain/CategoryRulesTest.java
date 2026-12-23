@@ -224,14 +224,20 @@ class CategoryRulesTest {
 		}
 
 		@Test
-		void deletableWithoutChildren() {
-			assertThat(CategoryRules.checkDeletable(0)).isEmpty();
+		void deletableWhenEmpty() {
+			assertThat(CategoryRules.checkDeletable(0, 0)).isEmpty();
 		}
 
 		@Test
 		void notDeletableWithChildren() {
-			assertThat(code(CategoryRules.checkDeletable(1))).contains(CATEGORY_IN_USE);
-			assertThat(code(CategoryRules.checkDeletable(50))).contains(CATEGORY_IN_USE);
+			assertThat(code(CategoryRules.checkDeletable(1, 0))).contains(CATEGORY_IN_USE);
+			assertThat(code(CategoryRules.checkDeletable(50, 0))).contains(CATEGORY_IN_USE);
+		}
+
+		@Test
+		void notDeletableWithProducts() {
+			assertThat(code(CategoryRules.checkDeletable(0, 1))).contains(CATEGORY_IN_USE);
+			assertThat(code(CategoryRules.checkDeletable(2, 3))).contains(CATEGORY_IN_USE);
 		}
 
 		@Test
