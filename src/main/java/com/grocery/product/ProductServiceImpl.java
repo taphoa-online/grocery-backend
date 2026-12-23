@@ -1,6 +1,8 @@
 package com.grocery.product;
 
+import com.grocery.category.CategoryErrorCode;
 import com.grocery.category.CategoryService;
+import com.grocery.category.domain.CategoryTree.Found;
 import com.grocery.common.error.BusinessException;
 import com.grocery.common.error.RuleViolation;
 import com.grocery.common.text.Slugs;
@@ -16,6 +18,8 @@ import com.grocery.product.dto.AdminProductListItem;
 import com.grocery.product.dto.AdminProductResponse;
 import com.grocery.product.dto.CreateProductRequest;
 import com.grocery.product.dto.ProductFilter;
+import com.grocery.product.dto.PublicProductDetailResponse;
+import com.grocery.product.dto.PublicProductListItem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -93,6 +97,33 @@ public class ProductServiceImpl implements ProductService {
 		return toAdmin(find(id));
 	}
 
+	// ---------------------------------------------------------------- đọc (công khai)
+
+	@Transactional(readOnly = true)
+	@Override
+	public PageResponse<PublicProductListItem> publicList(String categorySlug, int page, int size) {
+		Set<Long> scope = categories.publicScope(categorySlug)
+			.orElseThrow(() -> new BusinessException(CategoryErrorCode.CATEGORY_NOT_FOUND));
+		Page<Product> found = products.search(false, scope, true, null, newestFirst(page, size));
+
+		Map<Long, StockRow> stocks = stocksOf(found.getContent());
+		List<PublicProductListItem> items = found.getContent()
+			.stream()
+			.map(Product::toRow)
+			.map(p -> ProductMapper.toPublicItem(p, stocks.get(p.id())))
+			.toList();
+		return PageResponse.of(items, page, size, found.getTotalElements());
+	}
+
+	@Transactional(readOnly = true)
+	@Override
+	public PublicProductDetailResponse publicBySlug(String slug) {
+		Product product = products.findBySlug(slug).filter(p -> p.toRow().visible()).orElseThrow(this::notFound);
+		ProductRow row = product.toRow();
+		Found category = categories.publicCategory(row.categoryId()).orElseThrow(this::notFound);
+		return ProductMapper.toPublicDetail(row, stocksOf(List.of(product)).get(row.id()), category);
+	}
+
 	// ---------------------------------------------------------------- ghi
 
 	@Override
@@ -122,7 +153,11 @@ public class ProductServiceImpl implements ProductService {
 	// ---------------------------------------------------------------- tiện ích nối dây
 
 	private Product find(long id) {
-		return products.findById(id).orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
+		return products.findById(id).orElseThrow(this::notFound);
+	}
+
+	private BusinessException notFound() {
+		return new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND);
 	}
 
 	/** Số từ sequence có thể trùng mã quản trị viên đã nhập tay → lấy số kế tiếp. */

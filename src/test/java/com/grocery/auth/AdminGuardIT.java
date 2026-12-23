@@ -86,7 +86,7 @@ class AdminGuardIT {
 	void everyAdminEndpointRequiresLogin() {
 		List<Endpoint> endpoints = adminEndpoints();
 		assertThat(endpoints).as("phải tìm thấy endpoint quản trị danh mục và /me")
-			.contains(new Endpoint("GET", "/api/admin/categories"), new Endpoint("GET", AUTH + "/me"));
+			.contains(new Endpoint("GET", "/api/admin/categories"), new Endpoint("POST", "/api/admin/products"), new Endpoint("GET", AUTH + "/me"));
 
 		HttpApi api = newApi();
 		for (Endpoint e : endpoints) {
@@ -128,6 +128,8 @@ class AdminGuardIT {
 	void publicEndpointsStayOpen() {
 		HttpApi anonymous = newApi();
 		anonymous.get("/api/categories").assertStatus(200);
+		anonymous.get("/api/categories/khong-co/products").assertProblem(404, "CATEGORY_NOT_FOUND");
+		anonymous.get("/api/products/khong-co").assertProblem(404, "PRODUCT_NOT_FOUND");
 		anonymous.get("/actuator/health").assertStatus(200);
 	}
 

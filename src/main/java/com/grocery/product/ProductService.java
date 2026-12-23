@@ -5,6 +5,8 @@ import com.grocery.product.dto.AdminProductListItem;
 import com.grocery.product.dto.AdminProductResponse;
 import com.grocery.product.dto.CreateProductRequest;
 import com.grocery.product.dto.ProductFilter;
+import com.grocery.product.dto.PublicProductDetailResponse;
+import com.grocery.product.dto.PublicProductListItem;
 
 /**
  * Hợp đồng nghiệp vụ sản phẩm. Cài đặt ở {@link ProductServiceImpl}.
@@ -18,6 +20,12 @@ public interface ProductService {
 	PageResponse<AdminProductListItem> list(ProductFilter filter, int page, int size);
 
 	AdminProductResponse get(long id);
+
+	/** Sản phẩm khách thấy khi mở một danh mục (danh mục gốc gồm cả các con đang hiện), mới nhất trước. */
+	PageResponse<PublicProductListItem> publicList(String categorySlug, int page, int size);
+
+	/** Slug lạ, sản phẩm ẩn và sản phẩm thuộc danh mục ẩn trả cùng một lỗi để không lộ sản phẩm ẩn. */
+	PublicProductDetailResponse publicBySlug(String slug);
 
 	/** Thứ tự kiểm tra theo hợp đồng: danh mục → trùng tên → trùng SKU → trùng mã vạch. */
 	AdminProductResponse create(CreateProductRequest req);
