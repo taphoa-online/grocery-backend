@@ -1,0 +1,123 @@
+package com.grocery.product.domain;
+
+import com.grocery.category.domain.CategoryNode;
+import com.grocery.category.domain.CategoryRow;
+import com.grocery.category.domain.CategoryTree.Found;
+import com.grocery.product.dto.AdminProductListItem;
+import com.grocery.product.dto.AdminProductResponse;
+import com.grocery.product.dto.PublicProductDetailResponse;
+import com.grocery.product.dto.PublicProductListItem;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.RecordComponent;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class ProductMapperTest {
+
+	private static final Instant CREATED = Instant.parse("2026-12-23T08:00:00Z");
+
+	private static final Instant UPDATED = Instant.parse("2026-12-23T09:00:00Z");
+
+	private static final ProductRow COCA = new ProductRow(12L, 7L, "Coca-Cola lon", "coca-cola-lon", "Mô tả", "lon",
+			"Coca-Cola", "SP000012", "8935049500000", 10_000, true, 3, CREATED, UPDATED);
+
+	private static final ProductRow MINIMAL = new ProductRow(13L, 7L, "Muối", "muoi", null, "gói", null, "SP000013",
+			null, 1, false, 0, CREATED, CREATED);
+
+	private static StockRow stock(int quantity) {
+		return new StockRow(quantity, 5, UPDATED);
+	}
+
+	private static CategoryRow category(long id, Long parentId, String name, String slug) {
+		return new CategoryRow(id, parentId, name, slug, null, true, 0, 0, CREATED, CREATED);
+	}
+
+	@Test
+	void adminKeepsEveryField() {
+		AdminProductResponse r = ProductMapper.toAdmin(COCA, stock(50), "Nước ngọt");
+
+		assertThat(r.id()).isEqualTo(12);
+		assertThat(r.categoryId()).isEqualTo(7);
+		assertThat(r.categoryName()).isEqualTo("Nước ngọt");
+		assertThat(r.name()).isEqualTo("Coca-Cola lon");
+		assertThat(r.slug()).isEqualTo("coca-cola-lon");
+		assertThat(r.description()).isEqualTo("Mô tả");
+		assertThat(r.unit()).isEqualTo("lon");
+		assertThat(r.brand()).isEqualTo("Coca-Cola");
+		assertThat(r.sku()).isEqualTo("SP000012");
+		assertThat(r.barcode()).isEqualTo("8935049500000");
+		assertThat(r.price()).isEqualTo(10_000);
+		assertThat(r.visible()).isTrue();
+		assertThat(r.version()).isEqualTo(3);
+		assertThat(r.stock().quantity()).isEqualTo(50);
+		assertThat(r.stock().version()).isEqualTo(5);
+		assertThat(r.stock().updatedAt()).isEqualTo(UPDATED);
+		assertThat(r.createdAt()).isEqualTo(CREATED);
+		assertThat(r.updatedAt()).isEqualTo(UPDATED);
+	}
+
+	@Test
+	void adminItemMatchesDetailExceptDescription() {
+		AdminProductListItem item = ProductMapper.toAdminItem(COCA, stock(50), "Nước ngọt");
+
+		assertThat(item).usingRecursiveComparison().isEqualTo(ProductMapper.toAdmin(COCA, stock(50), "Nước ngọt"));
+		assertThat(componentNames(AdminProductListItem.class)).doesNotContain("description");
+	}
+
+	@Test
+	void optionalFieldsStayNull() {
+		AdminProductResponse r = ProductMapper.toAdmin(MINIMAL, stock(0), "Gia vị");
+
+		assertThat(r.description()).isNull();
+		assertThat(r.brand()).isNull();
+		assertThat(r.barcode()).isNull();
+	}
+
+	@Test
+	void inStockFromOneUnit() {
+		assertThat(ProductMapper.toPublicItem(COCA, stock(0)).inStock()).isFalse();
+		assertThat(ProductMapper.toPublicItem(COCA, stock(1)).inStock()).isTrue();
+	}
+
+	@Test
+	void publicDetailHasCategoryPath() {
+		CategoryRow root = category(1, null, "Đồ uống", "do-uong");
+		CategoryRow child = category(7, 1L, "Nước ngọt", "nuoc-ngot");
+
+		PublicProductDetailResponse r = ProductMapper.toPublicDetail(COCA, stock(1),
+				new Found(new CategoryNode(child, List.of()), root));
+
+		assertThat(r.category().slug()).isEqualTo("nuoc-ngot");
+		assertThat(r.category().parent().slug()).isEqualTo("do-uong");
+		assertThat(r.images()).isEmpty();
+	}
+
+	@Test
+	void publicDetailInRootCategoryHasNoParent() {
+		CategoryRow root = category(1, null, "Đồ uống", "do-uong");
+
+		PublicProductDetailResponse r = ProductMapper.toPublicDetail(COCA, stock(0),
+				new Found(new CategoryNode(root, List.of()), null));
+
+		assertThat(r.category().parent()).isNull();
+		assertThat(r.inStock()).isFalse();
+	}
+
+	/** Thêm trường mới vào DTO công khai phải là quyết định có chủ đích (FR-024). */
+	@Test
+	void publicResponsesExposeOnlyAgreedFields() {
+		assertThat(componentNames(PublicProductListItem.class)).containsExactlyInAnyOrder("name", "slug", "unit",
+				"brand", "price", "inStock", "imageUrl");
+		assertThat(componentNames(PublicProductDetailResponse.class)).containsExactlyInAnyOrder("name", "slug",
+				"description", "unit", "brand", "price", "inStock", "images", "category");
+	}
+
+	private static List<String> componentNames(Class<?> type) {
+		return Arrays.stream(type.getRecordComponents()).map(RecordComponent::getName).toList();
+	}
+
+}
