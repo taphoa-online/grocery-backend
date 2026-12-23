@@ -2,6 +2,7 @@ package com.grocery.product.image;
 
 import com.grocery.common.error.BusinessException;
 import com.grocery.product.ProductErrorCode;
+import com.grocery.product.image.domain.StoredFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
