@@ -23,7 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * US3 — định dạng lỗi thống nhất qua HTTP thật (contracts/error-response.md, SC-002 … SC-004).
- * Endpoint sinh lỗi: {@code com.grocery.support.TestErrorController} (chỉ có trong test).
+ * Endpoint sinh lỗi: {@code com.grocery.support.TestErrorController} (chỉ có trong test). Từ 003 mọi đường dẫn
+ * lạ cần đăng nhập, nên kiểm 404 dưới {@code /api/__test/**} (chuỗi filter test cho phép không cần đăng nhập).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(PostgresContainerConfig.class)
@@ -43,11 +44,11 @@ class ErrorResponseIT {
 
 	@Test
 	void unknownPathIsNotFound() throws Exception {
-		Result r = send("GET", "/api/khong-ton-tai", null, null, null);
+		Result r = send("GET", "/api/__test/khong-ton-tai", null, null, null);
 
 		r.assertProblem(404, "NOT_FOUND");
 		assertThat(r.json.get("detail").asString()).isEqualTo("Không tìm thấy tài nguyên");
-		assertThat(r.json.get("instance").asString()).isEqualTo("/api/khong-ton-tai");
+		assertThat(r.json.get("instance").asString()).isEqualTo("/api/__test/khong-ton-tai");
 		assertThat(r.json.get("title").asString()).isEqualTo("Not Found");
 		assertThat(r.json.get("type").asString()).isEqualTo("about:blank");
 	}
@@ -154,7 +155,7 @@ class ErrorResponseIT {
 
 	@Test
 	void reusesValidIncomingRequestId() throws Exception {
-		Result r = send("GET", "/api/khong-ton-tai", null, null, "abc-123");
+		Result r = send("GET", "/api/__test/khong-ton-tai", null, null, "abc-123");
 
 		assertThat(r.response.headers().firstValue("X-Request-Id")).contains("abc-123");
 		assertThat(r.json.get("traceId").asString()).isEqualTo("abc-123");
@@ -162,7 +163,7 @@ class ErrorResponseIT {
 
 	@Test
 	void generatesRequestIdWhenMissingAndHeaderMatchesBody() throws Exception {
-		Result r = send("GET", "/api/khong-ton-tai", null, null, null);
+		Result r = send("GET", "/api/__test/khong-ton-tai", null, null, null);
 
 		String header = r.response.headers().firstValue("X-Request-Id").orElseThrow();
 		assertThat(header).isNotBlank().isEqualTo(r.json.get("traceId").asString());
@@ -170,7 +171,7 @@ class ErrorResponseIT {
 
 	@Test
 	void timestampIsIsoStringInUtc() throws Exception {
-		JsonNode ts = send("GET", "/api/khong-ton-tai", null, null, null).json.get("timestamp");
+		JsonNode ts = send("GET", "/api/__test/khong-ton-tai", null, null, null).json.get("timestamp");
 
 		assertThat(ts.isString()).isTrue();
 		assertThat(ts.asString()).matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z");

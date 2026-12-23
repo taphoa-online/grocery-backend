@@ -1,0 +1,33 @@
+package com.grocery.auth;
+
+import com.grocery.auth.domain.AdminMapper.AdminMe;
+import com.grocery.auth.domain.BootstrapDecision.BootstrapConfig;
+import com.grocery.auth.dto.TokenResponse;
+
+/** Đăng nhập quản trị (contracts/auth-admin.md). Lỗi nghiệp vụ ném {@code BusinessException(AuthErrorCode)}. */
+public interface AuthService {
+
+	/** Thẻ vừa phát: body cho client và refresh token gốc để đặt vào cookie. */
+	record Tokens(TokenResponse body, String refreshToken) {
+
+		@Override
+		public String toString() {
+			return "Tokens[" + body + ", refreshToken=***]";
+		}
+
+	}
+
+	/** @param email đã chuẩn hoá */
+	Tokens login(String email, String password);
+
+	Tokens refresh(String rawRefreshToken);
+
+	/** Thu hồi phiên của refresh token nếu có; thẻ thiếu / rác / không tồn tại thì bỏ qua. */
+	void logout(String rawRefreshToken);
+
+	AdminMe me(long accountId);
+
+	/** Tạo tài khoản quản trị đầu tiên khi chưa có (research R11). */
+	void bootstrapAdmin(BootstrapConfig config);
+
+}

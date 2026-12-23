@@ -31,16 +31,44 @@ spring:
     basename: messages
     encoding: UTF-8
 
+grocery:
+  # Đăng nhập quản trị (tính năng 003, research R14). Bí mật chỉ đọc từ biến môi trường / .env.
+  auth:
+    jwt:
+      # Base64 của ≥ 32 byte ngẫu nhiên (openssl rand -base64 32). Thiếu hoặc ngắn → ứng dụng KHÔNG khởi động.
+      secret: ${JWT_SECRET:}
+      issuer: grocery-backend
+      access-ttl: 5m
+    session:
+      # Hết phiên khi không gia hạn quá 30 phút, hoặc 12 giờ kể từ lúc đăng nhập.
+      idle-timeout: 30m
+      absolute-timeout: 12h
+      # Hai tab cùng gia hạn: thẻ vừa xoay gửi lại trong 10 giây → yêu cầu thử lại, không coi là đánh cắp.
+      reuse-grace: 10s
+    cookie:
+      # Chỉ đặt false khi chạy local bằng http.
+      secure: ${AUTH_COOKIE_SECURE:true}
+    login:
+      max-failures: 5
+      lock-duration: 15m
+    cleanup:
+      retention: 7d
+    bootstrap:
+      # Tài khoản quản trị đầu tiên, chỉ tạo khi chưa có tài khoản nào. Thiếu thì bỏ qua (app vẫn chạy).
+      email: ${ADMIN_BOOTSTRAP_EMAIL:}
+      name: ${ADMIN_BOOTSTRAP_NAME:}
+      password: ${ADMIN_BOOTSTRAP_PASSWORD:}
+
 management:
   endpoints:
     web:
       exposure:
-        # Chỉ mở kiểm tra sức khoẻ; mọi địa chỉ /actuator/* khác trả 404.
+        # Chỉ mở kiểm tra sức khoẻ; /actuator/* khác không tồn tại (chưa đăng nhập → 401, có token → 404).
         include: health
   endpoint:
     health:
       # Người gọi ẩn danh chỉ thấy {"status": "..."} — không lộ loại database, dung lượng đĩa.
-      # Quản trị viên xem chi tiết: làm ở tính năng 002 (đăng nhập).
+      # Quản trị viên xem chi tiết: để dành tính năng sau.
       show-details: never
       show-components: never
       probes:

@@ -3,30 +3,121 @@ package com.grocery.support;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.net.CookieManager;
+import java.net.CookiePolicy;
+import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Gọi API thật qua HTTP trong integration test (dùng chung cho các IT của tính năng). */
+/**
+ * Gọi API thật qua HTTP trong integration test (dùng chung cho các IT của tính năng).
+ * <p>
+ * Giống một trình duyệt chạy CMS: giữ cookie (refresh token), tự gắn {@code Authorization: Bearer} khi đã có
+ * access token, tự gắn {@code X-Requested-With} khi gọi {@code /api/admin/auth/*}. Mỗi đối tượng là một "trình
+ * duyệt" riêng — hai đối tượng = hai phiên.
+ */
 public final class HttpApi {
 
 	public static final JsonMapper JSON = JsonMapper.builder().build();
 
+	/** Tài khoản do bootstrap tạo trong test ({@code src/test/resources/config/application.yaml}). */
+	public static final String ADMIN_EMAIL = "admin@test.local";
+
+	public static final String ADMIN_PASSWORD = "mat-khau-test-123";
+
+	public static final String AUTH = "/api/admin/auth";
+
 	private static final List<String> PROBLEM_FIELDS = List.of("type", "title", "status", "detail", "instance",
 			"code", "traceId", "timestamp", "errors");
 
-	private final HttpClient http = HttpClient.newHttpClient();
+	private final CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
+
+	private final HttpClient http = HttpClient.newBuilder().cookieHandler(cookies).build();
 
 	private final String baseUrl;
+
+	private volatile String accessToken;
+
+	private volatile boolean csrfHeader = true;
 
 	public HttpApi(String port) {
 		this.baseUrl = "http://localhost:" + port;
 	}
+
+	// ---------------------------------------------------------------- đăng nhập
+
+	/** Đăng nhập bằng tài khoản quản trị của test và giữ access token cho các lần gọi sau. */
+	public HttpApi loginAsAdmin() {
+		return login(ADMIN_EMAIL, ADMIN_PASSWORD);
+	}
+
+	public HttpApi login(String email, String password) {
+		Response r = post(AUTH + "/login", loginBody(email, password)).assertStatus(200);
+		accessToken = r.json().get("accessToken").asString();
+		return this;
+	}
+
+	public static String loginBody(String email, String password) {
+		return "{\"email\":" + JSON.writeValueAsString(email) + ",\"password\":" + JSON.writeValueAsString(password)
+				+ "}";
+	}
+
+	/** Gọi {@code /refresh}; thành công thì giữ access token mới. */
+	public Response refresh() {
+		Response r = post(AUTH + "/refresh", null);
+		if (r.status() == 200) {
+			accessToken = r.json().get("accessToken").asString();
+		}
+		return r;
+	}
+
+	public String accessToken() {
+		return accessToken;
+	}
+
+	/** Dùng một access token bất kỳ (kể cả giả mạo); {@code null} = không gửi. */
+	public HttpApi withToken(String token) {
+		this.accessToken = token;
+		return this;
+	}
+
+	/** Không gửi {@code X-Requested-With} (kiểm chống CSRF). */
+	public HttpApi withoutCsrfHeader() {
+		this.csrfHeader = false;
+		return this;
+	}
+
+	/** Giá trị cookie đang giữ (vd. {@code admin_refresh}), rỗng nếu không có. */
+	public Optional<String> cookie(String name) {
+		return cookies.getCookieStore().getCookies().stream()
+			.filter(c -> c.getName().equals(name))
+			.map(HttpCookie::getValue)
+			.findFirst();
+	}
+
+	/** Ghi đè cookie như thể trình duyệt đang giữ giá trị này (vd. thẻ cũ bị đánh cắp). */
+	public HttpApi setCookie(String name, String value) {
+		HttpCookie cookie = new HttpCookie(name, value);
+		cookie.setPath(AUTH);
+		cookie.setVersion(0);
+		URI uri = URI.create(baseUrl + AUTH);
+		cookies.getCookieStore().getCookies().stream()
+			.filter(c -> c.getName().equals(name))
+			.toList()
+			.forEach(c -> cookies.getCookieStore().remove(uri, c));
+		cookies.getCookieStore().add(uri, cookie);
+		return this;
+	}
+
+	// ---------------------------------------------------------------- gọi API
 
 	public Response get(String path) {
 		return send("GET", path, null);
@@ -45,11 +136,22 @@ public final class HttpApi {
 	}
 
 	public Response send(String method, String path, String json) {
+		return send(method, path, json, Map.of());
+	}
+
+	public Response send(String method, String path, String json, Map<String, String> headers) {
 		HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(baseUrl + path))
 			.method(method, json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json));
 		if (json != null) {
 			b.header("Content-Type", "application/json");
 		}
+		if (accessToken != null) {
+			b.header("Authorization", "Bearer " + accessToken);
+		}
+		if (csrfHeader && path.startsWith(AUTH + "/")) {
+			b.header("X-Requested-With", "XMLHttpRequest");
+		}
+		headers.forEach(b::header);
 		try {
 			HttpResponse<String> response = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
 			String body = response.body();
@@ -92,6 +194,11 @@ public final class HttpApi {
 			List<String> fields = new ArrayList<>();
 			json.get("errors").forEach(e -> fields.add(e.get("field").asString()));
 			return fields;
+		}
+
+		/** Header {@code Set-Cookie} của cookie {@code name}, nếu có. */
+		public Optional<String> setCookie(String name) {
+			return raw.headers().allValues("Set-Cookie").stream().filter(v -> v.startsWith(name + "=")).findFirst();
 		}
 
 	}
