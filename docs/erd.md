@@ -26,7 +26,8 @@ erDiagram
     product     ||--o{ order_item  : "được mua"
     orders      ||--o{ payment     : "COD / chuyển khoản"
     orders      ||--o{ order_status_history : "lịch sử trạng thái"
-    admin_user  }o--o{ role        : "phân quyền"
+    admin_account ||--o{ admin_auth_session  : "phiên đăng nhập"
+    admin_auth_session ||--o{ admin_refresh_token : "thẻ làm mới (xoay vòng)"
 ```
 
 Cách đọc ký hiệu: `||` đúng một, `|o` không hoặc một, `o{` không hoặc nhiều, `|{` một hoặc nhiều.
@@ -34,7 +35,7 @@ Cách đọc ký hiệu: `||` đúng một, `|o` không hoặc một, `o{` khôn
 | Bảng | Vai trò | Trạng thái |
 |---|---|---|
 | `category` | Danh mục 2 cấp | ✅ Đã có (tính năng 002, `V2`) |
-| `admin_user`, `role` | Tài khoản và quyền quản trị | Dự kiến 003 |
+| `admin_account`, `admin_auth_session`, `admin_refresh_token`, `admin_login_attempt` | Tài khoản quản trị (vai trò là một cột), phiên đăng nhập, refresh token, bộ đếm đăng nhập sai | ✅ Đã có (tính năng 003, `V3`) |
 | `product`, `product_image`, `inventory` | Sản phẩm, ảnh, tồn kho | Dự kiến 004 |
 | `cart`, `cart_item` | Giỏ hàng | Dự kiến 005 |
 | `orders`, `order_item`, `payment`, `order_status_history` | Đặt hàng, thanh toán | Dự kiến 006 |
@@ -59,7 +60,8 @@ Quy ước chung cho mọi bảng:
 - Thời gian `TIMESTAMPTZ`, lưu UTC; có `created_at`, `updated_at`.
 - Khoá chính `BIGINT GENERATED ALWAYS AS IDENTITY`.
 - Bảng có chỉnh sửa đồng thời từ quản trị có cột `version` (optimistic lock).
-- Khoá ngoại mặc định `ON DELETE RESTRICT` (không xoá dây chuyền ngầm).
+- Khoá ngoại mặc định `ON DELETE RESTRICT` (không xoá dây chuyền ngầm). Ngoại lệ có chủ đích: phiên và
+  refresh token của 003 `ON DELETE CASCADE` theo cha (dữ liệu phụ, không có giá trị khi cha đã xoá).
 - Chỉ đổi schema bằng migration mới; migration đã merge không sửa.
 
 ## 3. Chi tiết các bảng đã có
@@ -92,3 +94,56 @@ erDiagram
 - Index `(parent_id, sort_order, id)`.
 - Mọi thao tác ghi đi qua `CategoryService` (giữ khoá `pg_advisory_xact_lock`) để quy tắc giới hạn và
   cha–con đúng khi nhiều người thao tác cùng lúc.
+
+### Đăng nhập quản trị — `V3__tao_bang_tai_khoan_quan_tri.sql` (tính năng 003)
+
+```mermaid
+erDiagram
+    admin_account ||--o{ admin_auth_session : "account_id (CASCADE)"
+    admin_auth_session ||--o{ admin_refresh_token : "session_id (CASCADE)"
+    admin_account {
+        BIGINT id PK "claim sub của JWT"
+        VARCHAR email UK "≤ 254, đã chuẩn hoá"
+        VARCHAR display_name "≤ 100, không rỗng"
+        VARCHAR password_hash "{argon2id-owasp}..."
+        VARCHAR role "ADMIN"
+        VARCHAR status "ACTIVE | DISABLED"
+        TIMESTAMPTZ password_changed_at
+        TIMESTAMPTZ last_login_at "NULL được"
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+    admin_auth_session {
+        UUID id PK "claim sid của JWT"
+        BIGINT account_id FK
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ last_refreshed_at "đo 30 phút không thao tác"
+        TIMESTAMPTZ expires_at "created_at + 12 giờ"
+        TIMESTAMPTZ revoked_at "NULL được"
+        VARCHAR revoke_reason "LOGOUT | PASSWORD_CHANGED | REUSE_DETECTED"
+    }
+    admin_refresh_token {
+        BIGINT id PK
+        UUID session_id FK
+        CHAR token_hash UK "SHA-256 hex"
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ rotated_at "NULL = thẻ hiện hành"
+    }
+    admin_login_attempt {
+        VARCHAR email PK "kể cả email không có tài khoản"
+        INTEGER failed_count ">= 0"
+        TIMESTAMPTZ locked_until "NULL được"
+        TIMESTAMPTZ last_failed_at
+    }
+```
+
+- **Access token (JWT) không lưu DB**: API quản trị chỉ kiểm chữ ký + hạn (5 phút). Refresh token chỉ
+  lưu SHA-256; thẻ gốc nằm trong cookie HttpOnly.
+- Vai trò là một cột `role` (hiện chỉ `ADMIN`); thêm vai trò = migration mới. Không có bảng `role`.
+- Mỗi phiên tối đa một thẻ chưa xoay: partial UNIQUE `(session_id) WHERE rotated_at IS NULL`.
+- `CHECK`: `role`, `status`, `revoke_reason` trong tập cho phép; `revoked_at` và `revoke_reason` cùng
+  NULL hoặc cùng có; `expires_at > created_at`; `failed_count >= 0`; tên hiển thị không rỗng.
+- `admin_login_attempt` độc lập (không FK): đếm theo email để email không tồn tại cũng bị tạm khoá.
+- Index: `admin_auth_session(account_id)`, `admin_auth_session(expires_at)`,
+  `admin_login_attempt(last_failed_at)`.
+- Job hằng giờ xoá phiên đã kết thúc quá 7 ngày (thẻ đi theo) và lượt sai cũ quá 7 ngày không còn khoá.
