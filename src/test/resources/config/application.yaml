@@ -1,0 +1,13 @@
+# Cấu hình CHỈ cho test. Spring nạp file này SAU application.yaml chính (classpath:/config/ ưu tiên hơn
+# classpath:/) nên chỉ ghi đè các khoá dưới đây, không che phần còn lại.
+grocery:
+  auth:
+    jwt:
+      # Khoá cố định chỉ dùng cho test (base64 của "khoa-ky-jwt-chi-dung-cho-test-0001"), KHÔNG phải bí mật thật.
+      secret: a2hvYS1reS1qd3QtY2hpLWR1bmctY2hvLXRlc3QtMDAwMQ==
+    cookie:
+      secure: false
+    bootstrap:
+      email: admin@test.local
+      name: Quản trị test
+      password: mat-khau-test-123

@@ -64,11 +64,12 @@ class HealthIT {
 	@Test
 	@Order(2)
 	void otherActuatorEndpointsAreHidden() throws Exception {
+		// Từ 003: mặc định chặn → chưa đăng nhập nhận 401 trước khi biết endpoint có tồn tại hay không.
 		for (String path : new String[] { "/actuator/env", "/actuator/beans", "/actuator/configprops" }) {
 			HttpResponse<String> r = get(path);
 
-			assertThat(r.statusCode()).as(path).isEqualTo(404);
-			assertThat(JSON.readTree(r.body()).get("code").asString()).as(path).isEqualTo("NOT_FOUND");
+			assertThat(r.statusCode()).as(path).isEqualTo(401);
+			assertThat(JSON.readTree(r.body()).get("code").asString()).as(path).isEqualTo("AUTH_REQUIRED");
 		}
 	}
 

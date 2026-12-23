@@ -54,6 +54,35 @@ class StartupFailFastIT {
 		assertThat(output).doesNotContain(SECRET);
 	}
 
+	/** FR-016 (003) — thiếu hoặc khoá ký JWT quá ngắn thì không khởi động, và không in giá trị khoá ra log. */
+	@Test
+	void missingOrShortJwtSecretStopsStartup(CapturedOutput output) {
+		String shortSecret = "a2hvYS1uZ2FuLTE2LWJ5dGU="; // "khoa-ngan-16-byte" — chỉ 17 byte
+		try (PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine")) {
+			postgres.start();
+			String[] db = { "--server.port=0", "--DB_URL=" + postgres.getJdbcUrl(),
+					"--DB_USERNAME=" + postgres.getUsername(), "--DB_PASSWORD=" + postgres.getPassword() };
+
+			assertThatThrownBy(() -> SpringApplication.run(GroceryBackendApplication.class,
+					concat(db, "--grocery.auth.jwt.secret=")))
+				.isInstanceOf(Exception.class);
+			assertThat(output).contains("JWT_SECRET", "MISSING");
+
+			assertThatThrownBy(() -> SpringApplication.run(GroceryBackendApplication.class,
+					concat(db, "--grocery.auth.jwt.secret=" + shortSecret)))
+				.isInstanceOf(Exception.class);
+			assertThat(output).contains("JWT_SECRET", "TOO_SHORT");
+		}
+
+		assertThat(output).doesNotContain(shortSecret);
+	}
+
+	private static String[] concat(String[] base, String extra) {
+		String[] out = java.util.Arrays.copyOf(base, base.length + 1);
+		out[base.length] = extra;
+		return out;
+	}
+
 	private static int freePort() throws Exception {
 		try (ServerSocket socket = new ServerSocket(0)) {
 			return socket.getLocalPort();

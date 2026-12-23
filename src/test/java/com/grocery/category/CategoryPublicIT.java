@@ -43,7 +43,7 @@ class CategoryPublicIT {
 
 	@BeforeEach
 	void setUp() {
-		api = new HttpApi(env.getProperty("local.server.port"));
+		api = new HttpApi(env.getProperty("local.server.port")).loginAsAdmin();
 		data = new CategoryTestData(jdbc);
 		data.clear();
 	}
