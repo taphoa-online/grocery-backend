@@ -58,6 +58,23 @@ class TextsTest {
 	}
 
 	@Nested
+	class NormalizeToNull {
+
+		@Test
+		void normalizesLikeNormalize() {
+			assertThat(Texts.normalizeToNull("  Coca   Cola ")).isEqualTo("Coca Cola");
+		}
+
+		@Test
+		void nullEmptyAndBlankBecomeNull() {
+			assertThat(Texts.normalizeToNull(null)).isNull();
+			assertThat(Texts.normalizeToNull("")).isNull();
+			assertThat(Texts.normalizeToNull(" \t\u00A0")).isNull();
+		}
+
+	}
+
+	@Nested
 	class NormalizeMultiline {
 
 		@Test

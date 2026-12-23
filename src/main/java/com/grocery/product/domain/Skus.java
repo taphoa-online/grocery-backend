@@ -17,8 +17,8 @@ public final class Skus {
 
 	/** Cắt khoảng trắng đầu cuối, chuyển chữ hoa; rỗng → {@code null} (nghĩa là "để hệ thống tự sinh"). */
 	public static String normalize(String raw) {
-		String text = Texts.normalize(raw);
-		return text == null || text.isEmpty() ? null : text.toUpperCase(Locale.ROOT);
+		String text = Texts.normalizeToNull(raw);
+		return text == null ? null : text.toUpperCase(Locale.ROOT);
 	}
 
 	/** {@code 12} → {@code SP000012}. Quá 6 chữ số thì mã dài ra, không cắt. */

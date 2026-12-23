@@ -6,9 +6,12 @@ import com.grocery.category.domain.CategoryRules.LimitCheck;
 import com.grocery.category.domain.CategoryRules.ParentCheck;
 import com.grocery.category.domain.CategoryRules.ParentInfo;
 import com.grocery.category.domain.CategoryRules.Placement;
+import com.grocery.category.domain.CategoryRow;
 import com.grocery.category.domain.CategoryRules;
 import com.grocery.category.domain.CategoryTree.Mode;
+import com.grocery.category.domain.CategoryScopes;
 import com.grocery.category.domain.CategoryTree;
+import com.grocery.category.domain.CategoryTree.Found;
 import com.grocery.category.dto.AdminCategoryResponse;
 import com.grocery.category.dto.CreateCategoryRequest;
 import com.grocery.category.dto.PublicCategoryDetailResponse;
@@ -23,6 +26,7 @@ import com.grocery.common.text.Texts;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -31,6 +35,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Nối dây cho danh mục: khoá → đọc → gọi hàm pure → ghi. Không có quyết định nghiệp vụ nào ở đây ngoài
@@ -169,6 +175,39 @@ public class CategoryServiceImpl implements CategoryService {
 		repository.delete(current);
 		repository.flush();
 		log.info("category.deleted id={} slug={}", id, current.getSlug());
+	}
+
+	// ---------------------------------------------------------------- cho tính năng khác (sản phẩm)
+
+	/** Bắt buộc có transaction của bên gọi: khoá phải sống tới khi bên gọi ghi xong. */
+	@Transactional(propagation = Propagation.MANDATORY)
+	@Override
+	public boolean lockForReference(long id) {
+		return repository.lockForReference(id) != null;
+	}
+
+	@Transactional(readOnly = true)
+	@Override
+	public Map<Long, String> names() {
+		return repository.findAllRows().stream().collect(Collectors.toMap(CategoryRow::id, CategoryRow::name));
+	}
+
+	@Transactional(readOnly = true)
+	@Override
+	public Set<Long> adminScope(long id) {
+		return CategoryScopes.adminIds(repository.findAllRows(), id);
+	}
+
+	@Transactional(readOnly = true)
+	@Override
+	public Optional<Set<Long>> publicScope(String slug) {
+		return CategoryScopes.publicIds(repository.findAllRows(), slug);
+	}
+
+	@Transactional(readOnly = true)
+	@Override
+	public Optional<Found> publicCategory(long id) {
+		return CategoryScopes.publicCategory(repository.findAllRows(), id);
 	}
 
 	// ---------------------------------------------------------------- tiện ích nối dây

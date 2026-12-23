@@ -1,5 +1,6 @@
 package com.grocery.category;
 
+import com.grocery.category.domain.CategoryTree.Found;
 import com.grocery.category.dto.AdminCategoryResponse;
 import com.grocery.category.dto.CreateCategoryRequest;
 import com.grocery.category.dto.PublicCategoryDetailResponse;
@@ -8,6 +9,9 @@ import com.grocery.category.dto.ReorderCategoriesRequest;
 import com.grocery.category.dto.UpdateCategoryRequest;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * Hợp đồng nghiệp vụ danh mục cho controller. Cài đặt ở {@link CategoryServiceImpl}.
@@ -43,5 +47,25 @@ public interface CategoryService {
 
 	/** Xoá hẳn; chặn khi còn danh mục con (FR-013, FR-015). */
 	void delete(long id);
+
+	// ---------------------------------------------------------------- cho tính năng khác (sản phẩm)
+
+	/**
+	 * Gọi trong transaction trước khi ghi bản ghi trỏ tới danh mục: giữ danh mục không bị xoá tới hết
+	 * transaction. {@code false} nếu danh mục không tồn tại.
+	 */
+	boolean lockForReference(long id);
+
+	/** Tên mọi danh mục theo id. */
+	Map<Long, String> names();
+
+	/** Id danh mục và các con của nó, gồm cả danh mục ẩn; id lạ → tập rỗng. */
+	Set<Long> adminScope(long id);
+
+	/** Id các danh mục khách thấy khi mở {@code slug}; rỗng nếu khách không thấy danh mục đó. */
+	Optional<Set<Long>> publicScope(String slug);
+
+	/** Danh mục kèm danh mục cha nếu khách thấy được, ngược lại rỗng. */
+	Optional<Found> publicCategory(long id);
 
 }

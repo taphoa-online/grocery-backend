@@ -28,6 +28,12 @@ public final class Texts {
 		return WHITESPACE.matcher(nfc).replaceAll(" ").strip();
 	}
 
+	/** Như {@link #normalize} nhưng rỗng → {@code null}; dùng cho trường tuỳ chọn. */
+	public static String normalizeToNull(String raw) {
+		String text = normalize(raw);
+		return text == null || text.isEmpty() ? null : text;
+	}
+
 	/** Văn bản nhiều dòng: NFC, cắt khoảng trắng đầu cuối (giữ xuống dòng bên trong); rỗng → {@code null}. */
 	public static String normalizeMultiline(String raw) {
 		if (raw == null) {

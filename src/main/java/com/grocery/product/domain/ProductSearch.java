@@ -7,8 +7,8 @@ import java.util.Locale;
 /** Tìm sản phẩm ở trang quản trị: theo tên (không phân biệt hoa thường, dấu), SKU hoặc mã vạch. */
 public final class ProductSearch {
 
-	/** Ký tự escape dùng trong mẫu {@code LIKE}. */
-	public static final char ESCAPE = '\\';
+	/** Mệnh đề đi kèm mọi {@code LIKE} dùng {@link #likePattern}. */
+	public static final String ESCAPE_CLAUSE = " escape '\\'";
 
 	private ProductSearch() {
 	}
@@ -21,8 +21,8 @@ public final class ProductSearch {
 
 	/** Mẫu {@code LIKE} cho từ khoá; {@code %}, {@code _}, {@code \\} là ký tự thường. Trống → {@code null} (không lọc). */
 	public static String likePattern(String keyword) {
-		String text = Texts.fold(Texts.normalize(keyword));
-		if (text == null || text.isEmpty()) {
+		String text = Texts.fold(Texts.normalizeToNull(keyword));
+		if (text == null) {
 			return null;
 		}
 		return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
