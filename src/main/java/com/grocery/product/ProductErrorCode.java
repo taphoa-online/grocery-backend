@@ -26,7 +26,10 @@ public enum ProductErrorCode implements ErrorCodeSpec {
 	PRODUCT_VERSION_CONFLICT(409),
 
 	/** {@code version} của tồn kho khác bản hiện tại: số tồn vừa thay đổi. */
-	PRODUCT_STOCK_CONFLICT(409);
+	PRODUCT_STOCK_CONFLICT(409),
+
+	/** Kho ảnh lỗi hoặc không kết nối được; các phần khác vẫn chạy. */
+	PRODUCT_IMAGE_STORE_UNAVAILABLE(503);
 
 	private final int httpStatus;
 

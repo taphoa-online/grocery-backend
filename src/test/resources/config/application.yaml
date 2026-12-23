@@ -1,6 +1,10 @@
 # Cấu hình CHỈ cho test. Spring nạp file này SAU application.yaml chính (classpath:/config/ ưu tiên hơn
 # classpath:/) nên chỉ ghi đè các khoá dưới đây, không che phần còn lại.
 grocery:
+  image-store:
+    # Cổng không ai nghe: test không nạp ImageStoreContainerConfig sẽ thấy "kho ảnh đang hỏng", và không bao giờ
+    # đụng tới kho local của lập trình viên.
+    endpoint: http://127.0.0.1:1
   auth:
     jwt:
       # Khoá cố định chỉ dùng cho test (base64 của "khoa-ky-jwt-chi-dung-cho-test-0001"), KHÔNG phải bí mật thật.
