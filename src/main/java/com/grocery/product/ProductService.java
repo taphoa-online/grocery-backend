@@ -8,6 +8,7 @@ import com.grocery.product.dto.ProductFilter;
 import com.grocery.product.dto.PublicProductDetailResponse;
 import com.grocery.product.dto.PublicProductListItem;
 import com.grocery.product.dto.UpdateProductRequest;
+import com.grocery.product.dto.UpdateStockRequest;
 
 /**
  * Hợp đồng nghiệp vụ sản phẩm. Cài đặt ở {@link ProductServiceImpl}.
@@ -33,5 +34,8 @@ public interface ProductService {
 
 	/** Thứ tự kiểm tra theo hợp đồng: tồn tại → version → danh mục → trùng tên → SKU → mã vạch. */
 	AdminProductResponse update(long id, UpdateProductRequest req);
+
+	/** Đặt số tồn mới; không đổi {@code version} hay thông tin của sản phẩm (FR-017). */
+	AdminProductResponse updateStock(long id, UpdateStockRequest req);
 
 }

@@ -6,6 +6,7 @@ import com.grocery.product.dto.AdminProductResponse;
 import com.grocery.product.dto.CreateProductRequest;
 import com.grocery.product.dto.ProductFilter;
 import com.grocery.product.dto.UpdateProductRequest;
+import com.grocery.product.dto.UpdateStockRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -58,6 +59,11 @@ class ProductAdminController {
 	@PutMapping("/{id}")
 	AdminProductResponse update(@PathVariable long id, @Valid @RequestBody UpdateProductRequest request) {
 		return service.update(id, request);
+	}
+
+	@PutMapping("/{id}/stock")
+	AdminProductResponse updateStock(@PathVariable long id, @Valid @RequestBody UpdateStockRequest request) {
+		return service.updateStock(id, request);
 	}
 
 }
