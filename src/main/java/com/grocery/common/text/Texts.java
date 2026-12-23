@@ -1,20 +1,22 @@
-package com.grocery.category.domain;
+package com.grocery.common.text;
 
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * Chuẩn hoá tên danh mục (P1) và khoá so trùng (P2) — research.md R3.
+ * Chuẩn hoá chữ người dùng nhập, khoá so trùng và dạng bỏ dấu — dùng chung cho danh mục, sản phẩm.
  * <p>
  * Không cắt chuỗi dài: việc báo "quá dài" thuộc về validate.
  */
-public final class CategoryNames {
+public final class Texts {
 
 	/** Mọi khoảng trắng Unicode (space, tab, xuống dòng, NBSP…). */
 	private static final Pattern WHITESPACE = Pattern.compile("[\\s\\p{Z}]+");
 
-	private CategoryNames() {
+	private static final Pattern COMBINING_MARKS = Pattern.compile("\\p{M}+");
+
+	private Texts() {
 	}
 
 	/** NFC → cắt khoảng trắng đầu cuối → gộp khoảng trắng liên tiếp thành một dấu cách. */
@@ -26,8 +28,8 @@ public final class CategoryNames {
 		return WHITESPACE.matcher(nfc).replaceAll(" ").strip();
 	}
 
-	/** Mô tả: NFC, cắt khoảng trắng đầu cuối (giữ xuống dòng bên trong); rỗng → {@code null}. */
-	public static String normalizeDescription(String raw) {
+	/** Văn bản nhiều dòng: NFC, cắt khoảng trắng đầu cuối (giữ xuống dòng bên trong); rỗng → {@code null}. */
+	public static String normalizeMultiline(String raw) {
 		if (raw == null) {
 			return null;
 		}
@@ -42,6 +44,15 @@ public final class CategoryNames {
 	public static String key(String name) {
 		String normalized = normalize(name);
 		return normalized == null ? null : normalized.toLowerCase(Locale.ROOT);
+	}
+
+	/** Bỏ dấu và chuyển chữ thường: "Đường Phèn" → "duong phen". Không đổi khoảng trắng; {@code null} giữ nguyên. */
+	public static String fold(String text) {
+		if (text == null) {
+			return null;
+		}
+		String decomposed = Normalizer.normalize(text.replace('đ', 'd').replace('Đ', 'D'), Normalizer.Form.NFD);
+		return COMBINING_MARKS.matcher(decomposed).replaceAll("").toLowerCase(Locale.ROOT);
 	}
 
 }

@@ -1,5 +1,7 @@
 package com.grocery.category.domain;
 
+import com.grocery.common.error.RuleViolation;
+
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
