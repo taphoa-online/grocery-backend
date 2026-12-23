@@ -1,45 +1,43 @@
-package com.grocery.category.domain;
+package com.grocery.common.order;
 
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
-import static com.grocery.category.CategoryErrorCode.CATEGORY_ORDER_INVALID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
 class OrderPlannerTest {
 
-	private static void assertInvalid(OrderPlanner.Result result) {
-		assertThat(result.isValid()).isFalse();
-		assertThat(result.violation().code()).isEqualTo(CATEGORY_ORDER_INVALID);
+	private static void assertInvalid(Optional<Map<Long, Integer>> result) {
+		assertThat(result).isEmpty();
 	}
 
 	@Test
 	void reordersToRequestedPositions() {
-		OrderPlanner.Result result = OrderPlanner.plan(List.of(1L, 2L, 3L), List.of(3L, 1L, 2L));
+		Optional<Map<Long, Integer>> result = OrderPlanner.plan(List.of(1L, 2L, 3L), List.of(3L, 1L, 2L));
 
-		assertThat(result.isValid()).isTrue();
-		assertThat(result.positions()).containsExactly(entry(3L, 0), entry(1L, 1), entry(2L, 2));
+		assertThat(result.orElseThrow()).containsExactly(entry(3L, 0), entry(1L, 1), entry(2L, 2));
 	}
 
 	@Test
 	void sameOrderIsValid() {
-		assertThat(OrderPlanner.plan(List.of(1L, 2L), List.of(1L, 2L)).positions())
+		assertThat(OrderPlanner.plan(List.of(1L, 2L), List.of(1L, 2L)).orElseThrow())
 			.containsExactly(entry(1L, 0), entry(2L, 1));
 	}
 
 	@Test
 	void singleElement() {
-		assertThat(OrderPlanner.plan(List.of(5L), List.of(5L)).positions()).containsExactly(entry(5L, 0));
+		assertThat(OrderPlanner.plan(List.of(5L), List.of(5L)).orElseThrow()).containsExactly(entry(5L, 0));
 	}
 
 	@Test
 	void bothEmptyIsValid() {
-		OrderPlanner.Result result = OrderPlanner.plan(List.of(), List.of());
-		assertThat(result.isValid()).isTrue();
-		assertThat(result.positions()).isEmpty();
+		Optional<Map<Long, Integer>> result = OrderPlanner.plan(List.of(), List.of());
+		assertThat(result.orElseThrow()).isEmpty();
 	}
 
 	@Test
@@ -65,6 +63,12 @@ class OrderPlannerTest {
 	@Test
 	void nullRequested() {
 		assertInvalid(OrderPlanner.plan(List.of(1L), null));
+	}
+
+	@Test
+	void nullCurrentMeansEmpty() {
+		assertThat(OrderPlanner.plan(null, List.of())).contains(Map.of());
+		assertInvalid(OrderPlanner.plan(null, List.of(1L)));
 	}
 
 	@Test

@@ -5,6 +5,7 @@ import com.grocery.category.domain.CategoryRules.LimitCheck;
 import com.grocery.category.domain.CategoryRules.ParentCheck;
 import com.grocery.category.domain.CategoryRules.ParentInfo;
 import com.grocery.category.domain.CategoryRules.Placement;
+import com.grocery.common.error.RuleViolation;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -27,7 +28,7 @@ class CategoryRulesTest {
 	private static final ParentInfo CHILD_7_OF_1 = new ParentInfo(7L, 1L);
 
 	private static Optional<CategoryErrorCode> code(Optional<RuleViolation> v) {
-		return v.map(RuleViolation::code);
+		return v.map(RuleViolation::code).map(CategoryErrorCode.class::cast);
 	}
 
 	// ------------------------------------------------------------------ P5 checkParent

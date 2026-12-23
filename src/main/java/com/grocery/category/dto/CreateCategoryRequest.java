@@ -1,6 +1,6 @@
 package com.grocery.category.dto;
 
-import com.grocery.category.domain.CategoryNames;
+import com.grocery.common.text.Texts;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -14,8 +14,8 @@ public record CreateCategoryRequest(@NotBlank @Size(max = 100) String name, @Siz
 		Long parentId) {
 
 	public CreateCategoryRequest {
-		name = CategoryNames.normalize(name);
-		description = CategoryNames.normalizeDescription(description);
+		name = Texts.normalize(name);
+		description = Texts.normalizeMultiline(description);
 	}
 
 }

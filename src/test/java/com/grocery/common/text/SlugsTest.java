@@ -1,4 +1,4 @@
-package com.grocery.category.domain;
+package com.grocery.common.text;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -30,27 +30,38 @@ class SlugsTest {
 				Sữa   ///  bơ    | sua-bo
 				""")
 		void convertsVietnameseNames(String name, String expected) {
-			assertThat(Slugs.slugify(name)).isEqualTo(expected);
+			assertThat(Slugs.slugify(name, "danh-muc")).isEqualTo(expected);
 		}
 
 		@ParameterizedTest
 		@NullAndEmptySource
 		@ValueSource(strings = { "🥬🥕", "   ", "!!!" })
 		void fallsBackWhenNothingUsable(String name) {
-			assertThat(Slugs.slugify(name)).isEqualTo("danh-muc");
+			assertThat(Slugs.slugify(name, "danh-muc")).isEqualTo("danh-muc");
+		}
+
+		@Test
+		void fallbackIsChosenByCaller() {
+			assertThat(Slugs.slugify("🥬", "san-pham")).isEqualTo("san-pham");
+			assertThat(Slugs.slugify("Đường", "san-pham")).isEqualTo("duong");
+		}
+
+		@Test
+		void twoHundredCharacterNameStaysWithinBaseLength() {
+			assertThat(Slugs.slugify("a".repeat(200), "san-pham")).hasSize(Slugs.BASE_MAX_LENGTH);
 		}
 
 		@Test
 		void longNameIsCutWithoutTrailingDash() {
 			String name = "Bánh ".repeat(20); // 100 ký tự → "banh-banh-…"
-			String slug = Slugs.slugify(name);
+			String slug = Slugs.slugify(name, "danh-muc");
 			assertThat(slug).hasSizeLessThanOrEqualTo(Slugs.BASE_MAX_LENGTH).doesNotEndWith("-").matches(SLUG_PATTERN);
 		}
 
 		@Test
 		void resultAlwaysMatchesPattern() {
 			for (String name : new String[] { "Đồ uống", "A_B.C", "x--y", "Ğ ş ç", "123", "Café Ñ" }) {
-				assertThat(Slugs.slugify(name)).as(name).matches(SLUG_PATTERN);
+				assertThat(Slugs.slugify(name, "danh-muc")).as(name).matches(SLUG_PATTERN);
 			}
 		}
 

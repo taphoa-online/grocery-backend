@@ -1,23 +1,16 @@
-package com.grocery.category.domain;
+package com.grocery.common.text;
 
-import java.text.Normalizer;
-import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Sinh đường dẫn thân thiện (P3) và chọn slug còn trống (P4) — research.md R4. */
+/** Sinh đường dẫn thân thiện và chọn slug còn trống — dùng chung cho danh mục, sản phẩm. */
 public final class Slugs {
 
-	/** Độ dài tối đa của slug lưu trong DB (data-model §1). */
+	/** Độ dài tối đa của slug lưu trong DB. */
 	public static final int MAX_LENGTH = 120;
 
 	/** Độ dài tối đa của phần gốc, chừa chỗ cho hậu tố {@code -2}, {@code -3}… */
 	public static final int BASE_MAX_LENGTH = 110;
-
-	/** Dùng khi tên không còn ký tự chữ/số nào (vd. chỉ có emoji). */
-	public static final String FALLBACK = "danh-muc";
-
-	private static final Pattern COMBINING_MARKS = Pattern.compile("\\p{M}+");
 
 	private static final Pattern NON_ALNUM = Pattern.compile("[^a-z0-9]+");
 
@@ -26,21 +19,21 @@ public final class Slugs {
 	private Slugs() {
 	}
 
-	/** "Đồ uống" → {@code do-uong}. Kết quả luôn khớp {@code ^[a-z0-9]+(-[a-z0-9]+)*$}. */
-	public static String slugify(String name) {
+	/**
+	 * "Đồ uống" → {@code do-uong}. Kết quả luôn khớp {@code ^[a-z0-9]+(-[a-z0-9]+)*$}.
+	 *
+	 * @param fallback dùng khi tên không còn ký tự chữ/số nào (vd. chỉ có emoji)
+	 */
+	public static String slugify(String name, String fallback) {
 		if (name == null) {
-			return FALLBACK;
+			return fallback;
 		}
-		String s = name.replace('đ', 'd').replace('Đ', 'D');
-		s = Normalizer.normalize(s, Normalizer.Form.NFD);
-		s = COMBINING_MARKS.matcher(s).replaceAll("");
-		s = s.toLowerCase(Locale.ROOT);
-		s = NON_ALNUM.matcher(s).replaceAll("-");
+		String s = NON_ALNUM.matcher(Texts.fold(name)).replaceAll("-");
 		s = EDGE_DASHES.matcher(s).replaceAll("");
 		if (s.length() > BASE_MAX_LENGTH) {
 			s = EDGE_DASHES.matcher(s.substring(0, BASE_MAX_LENGTH)).replaceAll("");
 		}
-		return s.isEmpty() ? FALLBACK : s;
+		return s.isEmpty() ? fallback : s;
 	}
 
 	/** {@code base} nếu chưa dùng; nếu không thì {@code base-N} với N nhỏ nhất (từ 2) còn trống. */
