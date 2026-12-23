@@ -7,7 +7,7 @@ Backend API (Spring Boot 4, Java 21, PostgreSQL) cho website bán tạp hoá. Ph
 
 | Việc | Lệnh |
 |---|---|
-| Bật database local | `docker compose up -d` (chờ `docker compose ps` báo `healthy`) |
+| Bật database và kho ảnh local | `docker compose up -d` (chờ `docker compose ps` báo `healthy`) |
 | Chạy app | `mise exec -- ./mvnw spring-boot:run` |
 | Chạy toàn bộ test | `mise exec -- ./mvnw test` — **cần Docker đang chạy** (Testcontainers), ~1 phút |
 | Chạy một test | `mise exec -- ./mvnw test -Dtest=TenTest` |
@@ -27,6 +27,8 @@ Backend API (Spring Boot 4, Java 21, PostgreSQL) cho website bán tạp hoá. Ph
   `src/test/resources/config/application.yaml`.
 - `com.grocery.product` — sản phẩm và tồn kho, cùng cấu trúc. `product` gọi `CategoryService`; `category` **không**
   phụ thuộc `product` (cần hỏi ngược thì qua interface `CategoryUsage` do `product` cài đặt).
+- `com.grocery.product.image` — ảnh sản phẩm: `ImageStore` (kho tương thích S3, cài đặt `S3ImageStore`), dịch vụ, job dọn.
+- `com.grocery.common.schedule` — bật `@Scheduled` cho mọi job (`grocery.scheduling.enabled`, tắt trong test).
 - `com.grocery.common.text` (`Texts`, `Slugs`), `common.order` (`OrderPlanner`), `common.web.PageResponse` — hàm pure
   và kiểu dùng chung cho mọi tính năng.
 - Tính năng nghiệp vụ là package ngang hàng: `com.grocery.order`, …
@@ -100,3 +102,10 @@ Phần 3 của `~/.claude/feature-checklist.md`. Mỗi khi review ra lỗi hoặ
   thêm bản ghi con trước khi xoá bản ghi cha phải viết native `FOR UPDATE`, khoá **trước** rồi mới đếm.
 - Số nguyên trong JSON (giá, số lượng) nhận bằng `BigDecimal` + `@Digits(fraction = 0)` + min/max; nhận bằng `long`
   thì `10000.5` bị cắt lặng lẽ thành `10000`.
+- Không gọi `ImageStore` trong transaction. Thêm ảnh: ghi kho → ghi bảng; gỡ: xoá bảng, commit → xoá kho. Hỏng giữa chừng
+  chỉ để lại tệp thừa cho `ImageCleanupJob`.
+- IT cần ảnh thật: thêm `ImageStoreContainerConfig` vào `@Import`. Không thêm thì kho ảnh "đang hỏng" (cấu hình test trỏ vào
+  cổng không ai nghe).
+- S3 trả 404 cho `PUT` tệp lớn vào bucket chưa có mà **không kèm mã lỗi** → SDK ném `S3Exception` chung, không phải
+  `NoSuchBucketException`. Kiểm bucket trước khi ghi, đừng bắt lỗi rồi thử lại.
+- Class dùng `@ConfigurationProperties` phải được bật bằng `@EnableConfigurationProperties` (dự án không quét tự động).

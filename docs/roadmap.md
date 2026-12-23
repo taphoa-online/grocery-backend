@@ -18,13 +18,13 @@ Bảng dữ liệu dự kiến của từng tính năng nằm ở [`docs/erd.md`
 | 3 | cms | Quản lý danh mục |
 | 4 | backend | 003 Đăng nhập quản trị (JWT + refresh token xoay vòng) |
 | 5 | cms | Đăng nhập, đăng xuất, đổi mật khẩu quản trị |
+| 6 | backend | 004 Sản phẩm: thông tin, giá, tồn kho, ảnh (`docs/api/products.md`) |
 
 ## Tiếp theo
 
 | Bước | Repo | Tính năng | Ghi chú |
 |---|---|---|---|
-| 6 | backend | **004 Sản phẩm**: sản phẩm, ảnh, tồn kho | Đang làm. Phần 1 (thông tin, giá, tồn kho) đã code, chờ merge — hợp đồng ở `docs/api/products.md`. Phần 2: ảnh, lưu ở kho tương thích S3 (Silo) |
-| 7 | cms | Quản lý sản phẩm | Dùng API 004 |
+| 7 | cms | **Quản lý sản phẩm** | Làm tiếp theo. Dùng API 004 |
 | 8 | storefront | Trang chủ, trang danh mục, trang chi tiết sản phẩm | Chỉ cần API công khai của 002 + 004 |
 | 9 | backend | 005 Giỏ hàng | |
 | 10 | backend | 006 Đặt hàng và thanh toán (COD + chuyển khoản thủ công) | Khách vãng lai đặt được (quyết định D1 trong `erd.md`) |
@@ -36,4 +36,4 @@ Bảng dữ liệu dự kiến của từng tính năng nằm ở [`docs/erd.md`
 ## Để sau
 
 Chưa xếp thứ tự, chỉ ghi để không quên: khuyến mãi (D6 trong `erd.md`), cổng thanh toán VNPay/MoMo,
-nhiều kho, tìm kiếm sản phẩm, triển khai lên máy chủ thật.
+nhiều kho, tìm kiếm sản phẩm, triển khai lên máy chủ thật (nhớ lịch sao lưu database **và** kho ảnh).
