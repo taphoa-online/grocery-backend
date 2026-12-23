@@ -31,6 +31,8 @@ Backend API (Spring Boot 4, Java 21, PostgreSQL) cho website bán tạp hoá. Ph
 - Test dùng chung: `src/test/java/com/grocery/support/` (`PostgresContainerConfig`, `TestErrorController`,
   `HttpApi` gọi API thật và kiểm định dạng lỗi).
 - Tài liệu: `docs/erd.md` (sơ đồ dữ liệu toàn hệ thống), `docs/api/<tính-năng>.md` (hợp đồng API cho FE).
+- **Lộ trình** cả ba repo (đã xong / làm gì tiếp): `docs/roadmap.md` — đọc khi được hỏi "làm gì tiếp", cập nhật
+  khi xong một bước.
 
 ## Quy ước bắt buộc
 
