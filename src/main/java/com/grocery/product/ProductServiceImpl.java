@@ -21,6 +21,7 @@ import com.grocery.product.dto.ProductFilter;
 import com.grocery.product.dto.PublicProductDetailResponse;
 import com.grocery.product.dto.PublicProductListItem;
 import com.grocery.product.dto.UpdateProductRequest;
+import com.grocery.product.dto.UpdateStockRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -174,6 +175,20 @@ public class ProductServiceImpl implements ProductService {
 		log.info("product.updated id={} price={}->{} visible={}->{} categoryId={}->{}", id, before.price(), price,
 				before.visible(), req.visible(), before.categoryId(), req.categoryId());
 		return toAdmin(current);
+	}
+
+	/** Chỉ khoá dòng tồn kho, không lấy khoá ghi sản phẩm: đơn hàng cũng sẽ trừ kho theo cách này. */
+	@Override
+	public AdminProductResponse updateStock(long id, UpdateStockRequest req) {
+		Inventory current = inventories.findForUpdate(id).orElseThrow(this::notFound);
+		StockRow before = current.toRow();
+		throwIf(ProductRules.checkStockVersion(req.version(), before.version()));
+
+		int quantity = req.quantity().intValueExact();
+		current.setQuantity(quantity, Instant.now(clock));
+		inventories.saveAndFlush(current);
+		log.info("product.stock.updated id={} quantity={}->{}", id, before.quantity(), quantity);
+		return get(id);
 	}
 
 	// ---------------------------------------------------------------- tiện ích nối dây

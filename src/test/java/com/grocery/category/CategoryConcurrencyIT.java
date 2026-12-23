@@ -1,5 +1,6 @@
 package com.grocery.category;
 
+import com.grocery.support.Concurrently;
 import com.grocery.support.HttpApi;
 import com.grocery.support.HttpApi.Response;
 import com.grocery.support.PostgresContainerConfig;
@@ -15,11 +16,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -50,30 +46,6 @@ class CategoryConcurrencyIT {
 		data.clear();
 	}
 
-	/** Thả mọi yêu cầu cùng lúc, chờ tất cả xong, trả kết quả theo đúng thứ tự truyền vào. */
-	static List<Response> concurrently(List<Callable<Response>> calls) throws Exception {
-		ExecutorService pool = Executors.newFixedThreadPool(calls.size());
-		try {
-			CountDownLatch start = new CountDownLatch(1);
-			List<Future<Response>> futures = new ArrayList<>();
-			for (Callable<Response> call : calls) {
-				futures.add(pool.submit(() -> {
-					start.await();
-					return call.call();
-				}));
-			}
-			start.countDown();
-			List<Response> out = new ArrayList<>();
-			for (Future<Response> f : futures) {
-				out.add(f.get(30, TimeUnit.SECONDS));
-			}
-			return out;
-		}
-		finally {
-			pool.shutdownNow();
-		}
-	}
-
 	Callable<Response> create(String name, Long parentId) {
 		String body = "{\"name\":" + HttpApi.JSON.writeValueAsString(name) + ",\"parentId\":" + parentId + "}";
 		return () -> api.post(BASE, body);
@@ -96,7 +68,7 @@ class CategoryConcurrencyIT {
 			calls.add(create(i % 2 == 0 ? "Đồ uống" : " đồ UỐNG ", null));
 		}
 
-		List<Response> results = concurrently(calls);
+		List<Response> results = Concurrently.run(calls);
 
 		assertThat(countStatus(results, 201)).isEqualTo(1);
 		assertOtherCodes(results, 409, "CATEGORY_NAME_DUPLICATED");
@@ -115,7 +87,7 @@ class CategoryConcurrencyIT {
 		for (int i = 0; i < 5; i++) {
 			calls.add(create("Mới " + i, null));
 		}
-		List<Response> results = concurrently(calls);
+		List<Response> results = Concurrently.run(calls);
 
 		assertThat(countStatus(results, 201)).isEqualTo(1);
 		assertOtherCodes(results, 422, "CATEGORY_LIMIT_REACHED");
@@ -131,7 +103,7 @@ class CategoryConcurrencyIT {
 		for (int i = 0; i < 5; i++) {
 			calls.add(create("Con mới " + i, root));
 		}
-		List<Response> results = concurrently(calls);
+		List<Response> results = Concurrently.run(calls);
 
 		assertThat(countStatus(results, 201)).isEqualTo(1);
 		assertOtherCodes(results, 422, "CATEGORY_LIMIT_REACHED");
@@ -143,7 +115,7 @@ class CategoryConcurrencyIT {
 	void deleteRootWhileCreatingChildNeverLeavesOrphan() throws Exception {
 		long root = data.insert("Goc xoa", null, true, 0);
 
-		List<Response> results = concurrently(List.of(() -> api.delete(BASE + "/" + root), create("Con", root)));
+		List<Response> results = Concurrently.run(List.of(() -> api.delete(BASE + "/" + root), create("Con", root)));
 		Response delete = results.get(0);
 		Response child = results.get(1);
 
@@ -163,7 +135,7 @@ class CategoryConcurrencyIT {
 
 	@Test
 	void differentNamesWithSameSlugBaseGetDistinctSlugs() throws Exception {
-		List<Response> results = concurrently(List.of(create("Rau củ", null), create("Rau-củ", null)));
+		List<Response> results = Concurrently.run(List.of(create("Rau củ", null), create("Rau-củ", null)));
 
 		List<String> slugs = results.stream().map(r -> r.assertStatus(201).json().get("slug").asString()).toList();
 		assertThat(slugs).containsExactlyInAnyOrder("rau-cu", "rau-cu-2");

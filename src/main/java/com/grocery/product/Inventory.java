@@ -31,6 +31,11 @@ public class Inventory {
 		this.updatedAt = now;
 	}
 
+	public void setQuantity(int quantity, Instant now) {
+		this.quantity = quantity;
+		this.updatedAt = now;
+	}
+
 	public StockRow toRow() {
 		return new StockRow(quantity, version, updatedAt);
 	}
