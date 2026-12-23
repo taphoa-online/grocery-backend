@@ -5,6 +5,7 @@ import com.grocery.product.dto.AdminProductListItem;
 import com.grocery.product.dto.AdminProductResponse;
 import com.grocery.product.dto.CreateProductRequest;
 import com.grocery.product.dto.ProductFilter;
+import com.grocery.product.dto.UpdateProductRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -13,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -51,6 +53,11 @@ class ProductAdminController {
 	ResponseEntity<AdminProductResponse> create(@Valid @RequestBody CreateProductRequest request) {
 		AdminProductResponse created = service.create(request);
 		return ResponseEntity.created(URI.create(BASE + "/" + created.id())).body(created);
+	}
+
+	@PutMapping("/{id}")
+	AdminProductResponse update(@PathVariable long id, @Valid @RequestBody UpdateProductRequest request) {
+		return service.update(id, request);
 	}
 
 }

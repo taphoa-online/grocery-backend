@@ -7,6 +7,7 @@ import com.grocery.product.dto.CreateProductRequest;
 import com.grocery.product.dto.ProductFilter;
 import com.grocery.product.dto.PublicProductDetailResponse;
 import com.grocery.product.dto.PublicProductListItem;
+import com.grocery.product.dto.UpdateProductRequest;
 
 /**
  * Hợp đồng nghiệp vụ sản phẩm. Cài đặt ở {@link ProductServiceImpl}.
@@ -29,5 +30,8 @@ public interface ProductService {
 
 	/** Thứ tự kiểm tra theo hợp đồng: danh mục → trùng tên → trùng SKU → trùng mã vạch. */
 	AdminProductResponse create(CreateProductRequest req);
+
+	/** Thứ tự kiểm tra theo hợp đồng: tồn tại → version → danh mục → trùng tên → SKU → mã vạch. */
+	AdminProductResponse update(long id, UpdateProductRequest req);
 
 }

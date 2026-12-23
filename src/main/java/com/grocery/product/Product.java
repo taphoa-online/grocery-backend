@@ -54,10 +54,16 @@ public class Product {
 
 	/** Sản phẩm mới. {@code nameKey} và {@code searchText} do hàm pure tính từ {@code details}. */
 	public Product(Details details, String nameKey, String slug, String searchText, Instant now) {
+		this.slug = slug;
+		this.createdAt = now;
+		update(details, nameKey, searchText, now);
+	}
+
+	/** Ghi mọi trường sửa được. Slug không bao giờ đổi (FR-005). */
+	public final void update(Details details, String nameKey, String searchText, Instant now) {
 		this.categoryId = details.categoryId();
 		this.name = details.name();
 		this.nameKey = nameKey;
-		this.slug = slug;
 		this.description = details.description();
 		this.unit = details.unit();
 		this.brand = details.brand();
@@ -66,7 +72,6 @@ public class Product {
 		this.price = details.price();
 		this.visible = details.visible();
 		this.searchText = searchText;
-		this.createdAt = now;
 		this.updatedAt = now;
 	}
 
