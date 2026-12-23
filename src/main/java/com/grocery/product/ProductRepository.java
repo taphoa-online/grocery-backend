@@ -23,6 +23,12 @@ interface ProductRepository extends JpaRepository<Product, Long> {
 
 	boolean existsByBarcode(String barcode);
 
+	boolean existsByNameKeyAndIdNot(String nameKey, Long id);
+
+	boolean existsBySkuAndIdNot(String sku, Long id);
+
+	boolean existsByBarcodeAndIdNot(String barcode, Long id);
+
 	/** Mọi slug bằng {@code base} hoặc dạng {@code base-…} — đầu vào cho {@code Slugs.allocate}. */
 	@Query("select p.slug from Product p where p.slug = :base or p.slug like concat(:base, '-%')")
 	List<String> findSlugsWithPrefix(@Param("base") String base);

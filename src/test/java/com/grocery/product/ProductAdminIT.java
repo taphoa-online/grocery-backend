@@ -277,6 +277,103 @@ class ProductAdminIT {
 
 	}
 
+	// ================================================================ US3 — sửa, ẩn/hiện
+
+	@Nested
+	class Update {
+
+		long id;
+
+		@BeforeEach
+		void createCoca() {
+			id = create("Coca", "sku", "C-1", "barcode", "12345678", "stock", 7).assertStatus(201)
+				.json()
+				.get("id")
+				.asLong();
+		}
+
+		Response update(String name, Object... overrides) {
+			Map<String, Object> body = body(name, "sku", "C-1", "barcode", "12345678", "visible", true, "version", 0);
+			body.putAll(body(name, overrides));
+			return api.put(BASE + "/" + id, HttpApi.JSON.writeValueAsString(body));
+		}
+
+		Response publicView() {
+			return api.get("/api/products/coca");
+		}
+
+		@Test
+		void newPriceIsVisibleToCustomersImmediately() {
+			JsonNode p = update("Coca", "price", 12_000).assertStatus(200).json();
+
+			assertThat(p.get("price").asLong()).isEqualTo(12_000);
+			assertThat(p.get("version").asLong()).isEqualTo(1);
+			assertThat(publicView().json().get("price").asLong()).isEqualTo(12_000);
+		}
+
+		@Test
+		void renameKeepsSlugAndStockButUpdatesSearch() {
+			JsonNode p = update("Nước ngọt Coca", "sku", "c-2", "barcode", null).assertStatus(200).json();
+
+			assertThat(p.get("name").asString()).isEqualTo("Nước ngọt Coca");
+			assertThat(p.get("slug").asString()).isEqualTo("coca");
+			assertThat(p.get("sku").asString()).isEqualTo("C-2");
+			assertThat(p.get("barcode").isNull()).isTrue();
+			assertThat(p.get("stock").get("quantity").asInt()).isEqualTo(7);
+			assertThat(p.get("stock").get("version").asLong()).isZero();
+			assertThat(slugs(list("?q=" + enc("nuoc ngot")))).containsExactly("coca");
+			assertThat(slugs(list("?q=12345678"))).isEmpty();
+		}
+
+		@Test
+		void hideThenShowAgain() {
+			update("Coca", "visible", false).assertStatus(200);
+			publicView().assertProblem(404, "PRODUCT_NOT_FOUND");
+			assertThat(slugs(list("?visible=false"))).containsExactly("coca");
+
+			update("Coca", "visible", false, "version", 1).assertStatus(200);
+			update("Coca", "visible", true, "version", 2).assertStatus(200);
+			publicView().assertStatus(200);
+		}
+
+		@Test
+		void moveToAnotherCategory() {
+			long soda = data.category("nuoc-ngot", drinks, true);
+
+			assertThat(update("Coca", "categoryId", soda).assertStatus(200).json().get("categoryName").asString())
+				.isEqualTo("nuoc-ngot");
+			update("Coca", "categoryId", 999, "version", 1).assertProblem(422, "PRODUCT_CATEGORY_NOT_FOUND");
+		}
+
+		@Test
+		void staleVersionDoesNotOverwrite() {
+			update("Coca", "price", 12_000).assertStatus(200);
+
+			update("Coca", "price", 9_000).assertProblem(409, "PRODUCT_VERSION_CONFLICT");
+			assertThat(publicView().json().get("price").asLong()).isEqualTo(12_000);
+		}
+
+		@Test
+		void duplicatesOfOtherProductsAreRejected() {
+			create("Pepsi", "sku", "P-1", "barcode", "87654321").assertStatus(201);
+
+			update("PEPSI").assertProblem(409, "PRODUCT_NAME_DUPLICATED");
+			update("Coca", "sku", "p-1").assertProblem(409, "PRODUCT_SKU_DUPLICATED");
+			update("Coca", "barcode", "87654321").assertProblem(409, "PRODUCT_BARCODE_DUPLICATED");
+		}
+
+		@Test
+		void requiredFieldsAndUnknownId() {
+			assertThat(api.put(BASE + "/" + id, "{}").assertProblem(400, "VALIDATION_FAILED").errorFields())
+				.containsExactlyInAnyOrder("name", "categoryId", "unit", "sku", "price", "visible", "version");
+			assertThat(update("Coca", "sku", " ").assertProblem(400, "VALIDATION_FAILED").errorFields())
+				.containsExactly("sku");
+			id = 999;
+			update("Coca").assertProblem(404, "PRODUCT_NOT_FOUND");
+		}
+
+	}
+
 	@Test
 	void anonymousIsRejectedAndNothingChanges() {
 		HttpApi anonymous = new HttpApi(env.getProperty("local.server.port"));

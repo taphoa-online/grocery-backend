@@ -20,6 +20,7 @@ import com.grocery.product.dto.CreateProductRequest;
 import com.grocery.product.dto.ProductFilter;
 import com.grocery.product.dto.PublicProductDetailResponse;
 import com.grocery.product.dto.PublicProductListItem;
+import com.grocery.product.dto.UpdateProductRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -148,6 +149,31 @@ public class ProductServiceImpl implements ProductService {
 
 		log.info("product.created id={} sku={} slug={} categoryId={}", saved.getId(), sku, slug, req.categoryId());
 		return toAdmin(saved);
+	}
+
+	@Override
+	public AdminProductResponse update(long id, UpdateProductRequest req) {
+		products.lockForWrite(PRODUCT_WRITE_LOCK);
+
+		Product current = find(id);
+		ProductRow before = current.toRow();
+		throwIf(ProductRules.checkVersion(req.version(), before.version()));
+		throwIf(ProductRules.checkCategory(categories.lockForReference(req.categoryId())));
+		String nameKey = Texts.key(req.name());
+		throwIf(ProductRules.checkDuplicates(products.existsByNameKeyAndIdNot(nameKey, id),
+				products.existsBySkuAndIdNot(req.sku(), id),
+				req.barcode() != null && products.existsByBarcodeAndIdNot(req.barcode(), id)));
+
+		long price = req.price().longValueExact();
+		current.update(
+				new Product.Details(req.categoryId(), req.name(), req.description(), req.unit(), req.brand(),
+						req.sku(), req.barcode(), price, req.visible()),
+				nameKey, ProductSearch.searchText(req.name(), req.sku(), req.barcode()), Instant.now(clock));
+		products.saveAndFlush(current);
+
+		log.info("product.updated id={} price={}->{} visible={}->{} categoryId={}->{}", id, before.price(), price,
+				before.visible(), req.visible(), before.categoryId(), req.categoryId());
+		return toAdmin(current);
 	}
 
 	// ---------------------------------------------------------------- tiện ích nối dây
