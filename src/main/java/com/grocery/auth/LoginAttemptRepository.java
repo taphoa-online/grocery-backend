@@ -24,4 +24,12 @@ interface LoginAttemptRepository extends JpaRepository<LoginAttempt, String> {
 	@Query("select a from LoginAttempt a where a.email = :email")
 	Optional<LoginAttempt> findByEmailForUpdate(@Param("email") String email);
 
+	/** Xoá bộ đếm có lần sai cuối trước mốc và không còn khoá. */
+	@Modifying
+	@Query(value = """
+			delete from admin_login_attempt
+			where last_failed_at < :before and (locked_until is null or locked_until <= :now)
+			""", nativeQuery = true)
+	int deleteStale(@Param("before") Instant before, @Param("now") Instant now);
+
 }

@@ -53,6 +53,8 @@ grocery:
       lock-duration: 15m
     cleanup:
       retention: 7d
+      # Job dọn chạy mỗi giờ (AuthCleanupJob); chỉ tắt trong test.
+      scheduled: true
     bootstrap:
       # Tài khoản quản trị đầu tiên, chỉ tạo khi chưa có tài khoản nào. Thiếu thì bỏ qua (app vẫn chạy).
       email: ${ADMIN_BOOTSTRAP_EMAIL:}
