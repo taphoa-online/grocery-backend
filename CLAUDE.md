@@ -25,7 +25,11 @@ Backend API (Spring Boot 4, Java 21, PostgreSQL) cho website bán tạp hoá. Ph
 - `com.grocery.auth` — đăng nhập quản trị (JWT + refresh token xoay vòng), cùng cấu trúc `domain/`, `dto/`.
   Cấu hình `grocery.auth.*` trong `application.yaml`; cấu hình riêng cho test ở
   `src/test/resources/config/application.yaml`.
-- Tính năng nghiệp vụ là package ngang hàng: `com.grocery.product`, `com.grocery.order`, …
+- `com.grocery.product` — sản phẩm và tồn kho, cùng cấu trúc. `product` gọi `CategoryService`; `category` **không**
+  phụ thuộc `product` (cần hỏi ngược thì qua interface `CategoryUsage` do `product` cài đặt).
+- `com.grocery.common.text` (`Texts`, `Slugs`), `common.order` (`OrderPlanner`), `common.web.PageResponse` — hàm pure
+  và kiểu dùng chung cho mọi tính năng.
+- Tính năng nghiệp vụ là package ngang hàng: `com.grocery.order`, …
 - Migration: `src/main/resources/db/migration/V<số>__<mo_ta_khong_dau>.sql`.
 - Thông điệp tiếng Việt: `src/main/resources/messages.properties`.
 - Test dùng chung: `src/test/java/com/grocery/support/` (`PostgresContainerConfig`, `TestErrorController`,
@@ -90,3 +94,9 @@ Phần 3 của `~/.claude/feature-checklist.md`. Mỗi khi review ra lỗi hoặ
 - Bean `Clock` làm tròn **micro giây** (PostgreSQL chỉ lưu µs; Linux cho ns). Đừng thay bằng
   `Clock.systemUTC()` trần: trên CI/server Linux, thời gian trả ngay sau khi ghi sẽ lệch với khi đọc lại.
   Mac chỉ cho µs nên chạy local không lộ lỗi — CI (Linux) là nơi bắt được.
+- Ghi bảng `product` phải đi qua `ProductService`. Thứ tự khoá: khoá advisory sản phẩm → dòng danh mục
+  (`CategoryService.lockForReference`); đảo thứ tự có thể khoá chéo.
+- `PESSIMISTIC_WRITE` của Hibernate trên PostgreSQL là `FOR NO KEY UPDATE`, **không** chặn `FOR KEY SHARE`. Muốn chặn
+  thêm bản ghi con trước khi xoá bản ghi cha phải viết native `FOR UPDATE`, khoá **trước** rồi mới đếm.
+- Số nguyên trong JSON (giá, số lượng) nhận bằng `BigDecimal` + `@Digits(fraction = 0)` + min/max; nhận bằng `long`
+  thì `10000.5` bị cắt lặng lẽ thành `10000`.

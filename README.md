@@ -99,12 +99,21 @@ Xem lịch sử: `docker compose exec postgres psql -U grocery -c 'select versio
 
 Chi tiết request/response và mã lỗi: [`docs/api/categories.md`](docs/api/categories.md).
 
+## API sản phẩm
+
+| Nhóm | Dùng bởi | Việc |
+|---|---|---|
+| `/api/admin/products` | `grocery-cms` | Danh sách (phân trang, lọc, tìm không dấu), xem, tạo, sửa / ẩn hiện (`PUT` kèm `version`), đặt tồn kho (`PUT /{id}/stock`), xoá |
+| `/api/categories/{slug}/products`, `/api/products/{slug}` | `grocery-storefront` | Sản phẩm đang hiện theo danh mục; chi tiết theo slug |
+
+Chi tiết request/response và mã lỗi: [`docs/api/products.md`](docs/api/products.md).
+
 ## Đăng nhập quản trị
 
 Mọi `/api/admin/**` cần access token (JWT, sống 5 phút) gửi qua `Authorization: Bearer`. Refresh token
 nằm trong cookie HttpOnly `admin_refresh`, xoay vòng mỗi lần gia hạn; phiên hết khi 30 phút không gia hạn
 hoặc sau 12 giờ. Sai mật khẩu 5 lần liên tiếp → khoá 15 phút. API công khai (`/api/categories`,
-`/actuator/health`) không cần đăng nhập; đường dẫn khác mặc định bị chặn.
+`/api/products`, `/actuator/health`) không cần đăng nhập; đường dẫn khác mặc định bị chặn.
 
 | Endpoint | Việc |
 |---|---|

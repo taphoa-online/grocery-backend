@@ -144,7 +144,7 @@ Từ chối thì không thay đổi gì.
 
 #### `DELETE /api/admin/categories/{id}` — xoá hẳn
 
-`204`. Lỗi: `404 CATEGORY_NOT_FOUND` · `409 CATEGORY_IN_USE` (còn danh mục con; sau này: còn sản phẩm).
+`204`. Lỗi: `404 CATEGORY_NOT_FOUND` · `409 CATEGORY_IN_USE` (còn danh mục con hoặc còn sản phẩm, kể cả sản phẩm ẩn).
 
 ### Mã lỗi mới
 

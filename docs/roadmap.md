@@ -23,7 +23,7 @@ Bảng dữ liệu dự kiến của từng tính năng nằm ở [`docs/erd.md`
 
 | Bước | Repo | Tính năng | Ghi chú |
 |---|---|---|---|
-| 6 | backend | **004 Sản phẩm**: sản phẩm, ảnh, tồn kho | Đang làm. Cần chốt với BA: nơi lưu ảnh, tồn kho trừ khi nào, mã vạch/SKU |
+| 6 | backend | **004 Sản phẩm**: sản phẩm, ảnh, tồn kho | Đang làm. Phần 1 (thông tin, giá, tồn kho) đã code, chờ merge — hợp đồng ở `docs/api/products.md`. Phần 2: ảnh, lưu ở kho tương thích S3 (Silo) |
 | 7 | cms | Quản lý sản phẩm | Dùng API 004 |
 | 8 | storefront | Trang chủ, trang danh mục, trang chi tiết sản phẩm | Chỉ cần API công khai của 002 + 004 |
 | 9 | backend | 005 Giỏ hàng | |
