@@ -37,7 +37,7 @@ public final class ConstraintReasonMapper {
 			case "Max", "DecimalMax" -> item(v, MAX, param("max", attrs.get("value")));
 			case "Negative" -> item(v, MAX, Map.of("max", -1));
 			case "NegativeOrZero" -> item(v, MAX, Map.of("max", 0));
-			case "Pattern", "Email" -> item(v, INVALID_FORMAT, Map.of());
+			case "Pattern", "Email", "Digits" -> item(v, INVALID_FORMAT, Map.of());
 			case "typeMismatch", "TypeMismatch" -> item(v, INVALID_TYPE, Map.of());
 			default -> item(v, INVALID, Map.of());
 		};

@@ -84,6 +84,13 @@ class ConstraintReasonMapperTest {
 		}
 
 		@Test
+		void digitsIsInvalidFormat() {
+			FieldErrorItem item = map("Digits", Map.of("integer", 10, "fraction", 0), null);
+			assertThat(item.reason()).isEqualTo("INVALID_FORMAT");
+			assertThat(item.params()).isEmpty();
+		}
+
+		@Test
 		void maxNegativeFamily() {
 			assertThat(map("Max", Map.of("value", 10L), null).params()).containsExactly(Map.entry("max", 10L));
 			assertThat(map("Negative", Map.of(), null).params()).containsExactly(Map.entry("max", -1));
