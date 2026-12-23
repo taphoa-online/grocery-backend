@@ -42,7 +42,7 @@ App chạy ở http://localhost:8080 — kiểm tra: `curl http://localhost:8080
 - Trả `200 {"status":"UP"}` hoặc `503 {"status":"DOWN"}`; không lộ chi tiết thành phần.
 - Database mất kết nối khi app đang chạy: readiness `DOWN`, liveness vẫn `UP`; database trở lại thì
   readiness tự về `UP`, không cần khởi động lại app.
-- Mọi địa chỉ `/actuator/*` khác bị ẩn (404). Chi tiết cho quản trị viên: làm ở tính năng đăng nhập.
+- Mọi địa chỉ `/actuator/*` khác bị ẩn: chưa đăng nhập trả `401`, không lộ dữ liệu.
 
 ## Cấu hình
 
@@ -53,11 +53,22 @@ App chạy ở http://localhost:8080 — kiểm tra: `curl http://localhost:8080
 | `DB_PASSWORD` | `grocery` | Mật khẩu database (Compose tạo + app dùng) |
 | `DB_NAME` | `grocery` | Tên database Compose tạo |
 | `DB_HOST_PORT` | `5432` | Cổng PostgreSQL trên máy bạn |
+| `JWT_SECRET` | *(bắt buộc, không có mặc định)* | Khoá ký access token: base64 của ≥ 32 byte ngẫu nhiên. Thiếu / ngắn → app **không khởi động** |
+| `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_NAME`, `ADMIN_BOOTSTRAP_PASSWORD` | *(trống)* | Tài khoản quản trị đầu tiên, chỉ tạo khi database chưa có tài khoản nào. Thiếu thì bỏ qua (log WARN), app vẫn chạy |
+| `AUTH_COOKIE_SECURE` | `true` | Cookie refresh token chỉ gửi qua https. Local chạy http đặt `false` |
 
 Thứ tự ưu tiên: **biến môi trường** > file **`.env`** > giá trị mặc định trong `application.yaml`.
 
 > ⚠️ Repo là **public**. Không bao giờ commit `.env` hay mật khẩu thật. Môi trường staging/production
-> đặt `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` bằng biến môi trường của nền tảng deploy.
+> đặt `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` bằng biến môi trường của nền tảng deploy.
+
+- **`JWT_SECRET`**: sinh bằng `openssl rand -base64 32`, mỗi môi trường một khoá khác nhau. Khoá bị lộ →
+  đặt khoá mới rồi khởi động lại: mọi access token cũ hết hiệu lực ngay, người dùng chỉ cần gia hạn hoặc
+  đăng nhập lại (refresh token không phụ thuộc khoá này).
+- **Tài khoản đầu tiên**: đặt ba biến `ADMIN_BOOTSTRAP_*`, khởi động app, đăng nhập, đổi mật khẩu trong CMS
+  rồi **xoá** `ADMIN_BOOTSTRAP_PASSWORD` (app nhắc bằng log WARN nếu biến còn).
+- File `.env` được đọc theo bảng mã ISO-8859-1: chữ có dấu viết dạng `\uXXXX` (xem `.env.example`) hoặc
+  đặt bằng biến môi trường thật.
 
 ## Migration database
 
@@ -88,8 +99,25 @@ Xem lịch sử: `docker compose exec postgres psql -U grocery -c 'select versio
 
 Chi tiết request/response và mã lỗi: [`docs/api/categories.md`](docs/api/categories.md).
 
-> ⚠️ `/api/admin/**` **chưa có đăng nhập** (sẽ làm ở tính năng xác thực). Không deploy công khai cho tới
-> khi có.
+## Đăng nhập quản trị
+
+Mọi `/api/admin/**` cần access token (JWT, sống 5 phút) gửi qua `Authorization: Bearer`. Refresh token
+nằm trong cookie HttpOnly `admin_refresh`, xoay vòng mỗi lần gia hạn; phiên hết khi 30 phút không gia hạn
+hoặc sau 12 giờ. Sai mật khẩu 5 lần liên tiếp → khoá 15 phút. API công khai (`/api/categories`,
+`/actuator/health`) không cần đăng nhập; đường dẫn khác mặc định bị chặn.
+
+| Endpoint | Việc |
+|---|---|
+| `POST /api/admin/auth/login` | Đăng nhập bằng email + mật khẩu |
+| `POST /api/admin/auth/refresh` | Gia hạn (đổi refresh token lấy access token mới) |
+| `POST /api/admin/auth/logout` | Đăng xuất |
+| `GET /api/admin/auth/me` | Tài khoản đang đăng nhập |
+| `PUT /api/admin/auth/password` | Đổi mật khẩu (đăng xuất mọi phiên khác) |
+
+Thử bằng curl và luồng gia hạn cho CMS: [`docs/api/auth.md`](docs/api/auth.md).
+
+> ⚠️ **CMS phải gọi API cùng origin** (dev: proxy Vite `/api`; production: reverse proxy đặt CMS và API
+> dưới cùng tên miền). Backend không bật CORS; cookie `SameSite=Strict` sẽ không được gửi nếu khác site.
 
 ## Lệnh khác
 

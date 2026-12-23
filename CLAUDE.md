@@ -22,6 +22,9 @@ Backend API (Spring Boot 4, Java 21, PostgreSQL) cho website bán tạp hoá. Ph
   `com.grocery.common.time` — bean `Clock` UTC (lấy giờ qua `Instant.now(clock)` để test được).
 - `com.grocery.category` — danh mục; `category.domain` chứa toàn bộ hàm pure (không import
   Spring/Jakarta), `category.dto` chứa request/response.
+- `com.grocery.auth` — đăng nhập quản trị (JWT + refresh token xoay vòng), cùng cấu trúc `domain/`, `dto/`.
+  Cấu hình `grocery.auth.*` trong `application.yaml`; cấu hình riêng cho test ở
+  `src/test/resources/config/application.yaml`.
 - Tính năng nghiệp vụ là package ngang hàng: `com.grocery.product`, `com.grocery.order`, …
 - Migration: `src/main/resources/db/migration/V<số>__<mo_ta_khong_dau>.sql`.
 - Thông điệp tiếng Việt: `src/main/resources/messages.properties`.
@@ -69,3 +72,16 @@ Phần 3 của `~/.claude/feature-checklist.md`. Mỗi khi review ra lỗi hoặ
   — ghi thẳng bằng repository sẽ phá quy tắc trùng tên / giới hạn / cha–con khi ghi đồng thời.
 - `PUT /order` và `PUT /{id}` cùng controller: đường dẫn cố định thắng `{id}`, không cần regex — giữ
   `@PathVariable long id` để id không phải số vẫn trả `400 INVALID_TYPE`.
+- Spring Security **mặc định chặn**: endpoint công khai mới phải khai báo `permitAll` trong
+  `auth/SecurityConfig`. `AdminGuardIT` tự duyệt mọi handler `/api/admin/**` để bắt endpoint quên bảo vệ.
+- Lỗi 401/403 của Security không tự ghi JSON: `SecurityProblemHandlers` chuyển `BusinessException(AUTH_*)`
+  qua `HandlerExceptionResolver` → `GlobalExceptionHandler`. Header kèm lỗi (vd. `Retry-After`) truyền qua
+  tham số `BusinessException` + `ErrorHeaders`.
+- IT gọi API quản trị lấy token bằng `HttpApi.loginAsAdmin()`; tiến thời gian bằng bean `MutableClock`
+  (nhớ `reset()` ở `@AfterEach`). Test lỗi chung dùng đường dẫn `/api/__test/**` (chuỗi filter test-only).
+- Không đặt dữ liệu cá nhân (email, tên) vào JWT; không log mật khẩu, token, header `Authorization` — email
+  trong log luôn qua `Emails.mask`.
+- CMS phải gọi API **cùng origin** (cookie refresh `SameSite=Strict`, không bật CORS).
+- Boot 4 đổi tên starter: `spring-boot-starter-security-oauth2-resource-server` (+ `-test`).
+- File `.env` nạp dạng `.properties` → đọc ISO-8859-1: chữ có dấu phải viết `\uXXXX`. Cấu hình test viết
+  YAML (UTF-8) nên test không bắt được lỗi này.

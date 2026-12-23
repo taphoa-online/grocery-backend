@@ -29,8 +29,15 @@ Mọi lỗi trả `Content-Type: application/problem+json` theo RFC 9457, kèm c
 
 ## API quản trị danh mục (`/api/admin/categories`)
 
-Dùng bởi `grocery-cms`. Tạm thời **chưa yêu cầu đăng nhập**; toàn bộ `/api/admin/**` sẽ bị
-khoá bởi tính năng xác thực sau — client nên chuẩn bị gửi header xác thực khi tính năng đó ra đời.
+Dùng bởi `grocery-cms`. **Cần đăng nhập**: mọi request gửi `Authorization: Bearer <accessToken>` với
+vai trò `ADMIN` — cách lấy và gia hạn token ở [auth.md](auth.md). Lỗi xác thực có thể gặp ở mọi endpoint
+bên dưới (không lặp lại ở từng endpoint):
+
+| Mã | HTTP | Khi nào |
+|---|---|---|
+| `AUTH_REQUIRED` | 401 | Không gửi token, token sai / giả mạo |
+| `AUTH_TOKEN_EXPIRED` | 401 | Token quá 5 phút → gọi `/api/admin/auth/refresh` rồi gửi lại |
+| `AUTH_FORBIDDEN` | 403 | Token hợp lệ nhưng không đủ vai trò |
 
 - JSON UTF-8. Thời gian ISO-8601 UTC có `Z`. `id`, `parentId`, `version` là số nguyên.
 - Mọi lỗi theo [định dạng lỗi chung](#định-dạng-lỗi-chung).
