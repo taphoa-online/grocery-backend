@@ -96,7 +96,7 @@ class ApiErrorFactoryTest {
 
 	@ParameterizedTest
 	@CsvSource({ "400,VALIDATION_FAILED", "404,NOT_FOUND", "405,METHOD_NOT_ALLOWED", "415,UNSUPPORTED_MEDIA_TYPE",
-			"500,INTERNAL_ERROR", "503,INTERNAL_ERROR", "406,MALFORMED_REQUEST", "413,MALFORMED_REQUEST" })
+			"500,INTERNAL_ERROR", "503,INTERNAL_ERROR", "406,MALFORMED_REQUEST", "413,PAYLOAD_TOO_LARGE", "414,MALFORMED_REQUEST" })
 	void errorCodeForHttpStatus(int status, ErrorCode expected) {
 		assertThat(ErrorCode.forHttpStatus(status)).isEqualTo(expected);
 	}

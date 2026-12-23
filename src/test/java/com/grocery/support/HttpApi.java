@@ -10,7 +10,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -139,12 +141,44 @@ public final class HttpApi {
 		return send(method, path, json, Map.of());
 	}
 
-	public Response send(String method, String path, String json, Map<String, String> headers) {
-		HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(baseUrl + path))
-			.method(method, json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json));
-		if (json != null) {
-			b.header("Content-Type", "application/json");
+	/** Gửi một tệp dạng {@code multipart/form-data} như form của trình duyệt. */
+	public Response upload(String path, String partName, String fileName, String contentType, byte[] content) {
+		String boundary = "----ranh-gioi-test";
+		byte[] head = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + partName + "\"; filename=\""
+				+ fileName + "\"\r\nContent-Type: " + contentType + "\r\n\r\n")
+			.getBytes(StandardCharsets.UTF_8);
+		byte[] tail = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
+		return send("POST", path, HttpRequest.BodyPublishers.ofByteArrays(List.of(head, content, tail)),
+				Map.of("Content-Type", "multipart/form-data; boundary=" + boundary));
+	}
+
+	/** Tải nội dung nhị phân (ảnh). */
+	public HttpResponse<byte[]> download(String path) {
+		try {
+			return http.send(HttpRequest.newBuilder(URI.create(baseUrl + path)).header("Accept", "image/*").build(),
+					HttpResponse.BodyHandlers.ofByteArray());
 		}
+		catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException(ex);
+		}
+		catch (java.io.IOException ex) {
+			throw new IllegalStateException(ex);
+		}
+	}
+
+	public Response send(String method, String path, String json, Map<String, String> headers) {
+		Map<String, String> all = new HashMap<>(headers);
+		if (json != null) {
+			all.putIfAbsent("Content-Type", "application/json");
+		}
+		return send(method, path,
+				json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json), all);
+	}
+
+	private Response send(String method, String path, HttpRequest.BodyPublisher body, Map<String, String> headers) {
+		HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(baseUrl + path))
+			.method(method, body);
 		if (accessToken != null) {
 			b.header("Authorization", "Bearer " + accessToken);
 		}
@@ -154,9 +188,9 @@ public final class HttpApi {
 		headers.forEach(b::header);
 		try {
 			HttpResponse<String> response = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
-			String body = response.body();
-			JsonNode node = body == null || body.isBlank() ? null : JSON.readTree(body);
-			return new Response(response, body, node);
+			String text = response.body();
+			JsonNode node = text == null || text.isBlank() ? null : JSON.readTree(text);
+			return new Response(response, text, node);
 		}
 		catch (InterruptedException ex) {
 			Thread.currentThread().interrupt();

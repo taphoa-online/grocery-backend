@@ -28,6 +28,18 @@ public enum ProductErrorCode implements ErrorCodeSpec {
 	/** {@code version} của tồn kho khác bản hiện tại: số tồn vừa thay đổi. */
 	PRODUCT_STOCK_CONFLICT(409),
 
+	/** Ảnh không tồn tại hoặc thuộc sản phẩm khác. */
+	PRODUCT_IMAGE_NOT_FOUND(404),
+
+	/** Nội dung tệp không phải JPEG / PNG / WebP, dù tên tệp là gì. */
+	PRODUCT_IMAGE_INVALID(422),
+
+	/** Tham số: {@code max}. */
+	PRODUCT_IMAGE_LIMIT_REACHED(422),
+
+	/** Danh sách sắp xếp thiếu, thừa hoặc lặp ảnh. */
+	PRODUCT_IMAGE_ORDER_INVALID(422),
+
 	/** Kho ảnh lỗi hoặc không kết nối được; các phần khác vẫn chạy. */
 	PRODUCT_IMAGE_STORE_UNAVAILABLE(503);
 

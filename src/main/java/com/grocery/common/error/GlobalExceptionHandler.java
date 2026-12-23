@@ -26,6 +26,8 @@ import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.time.Instant;
@@ -100,6 +102,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
 		return validationFailed(List.of(new ConstraintViolationInfo(ex.getParameterName(), "NotNull", Map.of(), null)),
 				headers, request);
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleMissingServletRequestPart(MissingServletRequestPartException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		return validationFailed(List.of(new ConstraintViolationInfo(ex.getRequestPartName(), "NotNull", Map.of(), null)),
+				headers, request);
+	}
+
+	/** Body multipart hỏng (vd. thiếu boundary). Tệp quá cỡ đi đường khác: lớp cha trả 413. */
+	@ExceptionHandler(MultipartException.class)
+	ResponseEntity<Object> handleMalformedMultipart(MultipartException ex, WebRequest request) {
+		return respond(ErrorCode.MALFORMED_REQUEST, null, List.of(), null, request);
 	}
 
 	@ExceptionHandler(ConstraintViolationException.class)

@@ -22,6 +22,8 @@ import com.grocery.product.dto.PublicProductDetailResponse;
 import com.grocery.product.dto.PublicProductListItem;
 import com.grocery.product.dto.UpdateProductRequest;
 import com.grocery.product.dto.UpdateStockRequest;
+import com.grocery.product.image.ProductImageService;
+import com.grocery.product.image.domain.ImageRow;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -29,7 +31,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -63,14 +68,20 @@ public class ProductServiceImpl implements ProductService {
 
 	private final CategoryService categories;
 
+	private final ProductImageService images;
+
 	private final Clock clock;
 
+	private final TransactionTemplate tx;
+
 	ProductServiceImpl(ProductRepository products, InventoryRepository inventories, CategoryService categories,
-			Clock clock) {
+			ProductImageService images, Clock clock, PlatformTransactionManager transactionManager) {
 		this.products = products;
 		this.inventories = inventories;
 		this.categories = categories;
+		this.images = images;
 		this.clock = clock;
+		this.tx = new TransactionTemplate(transactionManager);
 	}
 
 	// ---------------------------------------------------------------- đọc (quản trị)
@@ -84,11 +95,13 @@ public class ProductServiceImpl implements ProductService {
 				ProductSearch.likePattern(filter.keyword()), newestFirst(page, size));
 
 		Map<Long, StockRow> stocks = stocksOf(found.getContent());
+		Map<Long, List<ImageRow>> images = imagesOf(found.getContent());
 		Map<Long, String> names = categories.names();
 		List<AdminProductListItem> items = found.getContent()
 			.stream()
 			.map(Product::toRow)
-			.map(p -> ProductMapper.toAdminItem(p, stocks.get(p.id()), names.get(p.categoryId())))
+			.map(p -> ProductMapper.toAdminItem(p, stocks.get(p.id()), images.getOrDefault(p.id(), List.of()),
+					names.get(p.categoryId())))
 			.toList();
 		return PageResponse.of(items, page, size, found.getTotalElements());
 	}
@@ -109,10 +122,11 @@ public class ProductServiceImpl implements ProductService {
 		Page<Product> found = products.search(false, scope, true, null, newestFirst(page, size));
 
 		Map<Long, StockRow> stocks = stocksOf(found.getContent());
+		Map<Long, List<ImageRow>> images = imagesOf(found.getContent());
 		List<PublicProductListItem> items = found.getContent()
 			.stream()
 			.map(Product::toRow)
-			.map(p -> ProductMapper.toPublicItem(p, stocks.get(p.id())))
+			.map(p -> ProductMapper.toPublicItem(p, stocks.get(p.id()), images.getOrDefault(p.id(), List.of())))
 			.toList();
 		return PageResponse.of(items, page, size, found.getTotalElements());
 	}
@@ -123,7 +137,8 @@ public class ProductServiceImpl implements ProductService {
 		Product product = products.findBySlug(slug).filter(p -> p.toRow().visible()).orElseThrow(this::notFound);
 		ProductRow row = product.toRow();
 		Found category = categories.publicCategory(row.categoryId()).orElseThrow(this::notFound);
-		return ProductMapper.toPublicDetail(row, stocksOf(List.of(product)).get(row.id()), category);
+		return ProductMapper.toPublicDetail(row, stocksOf(List.of(product)).get(row.id()),
+				imagesOf(List.of(product)).getOrDefault(row.id(), List.of()), category);
 	}
 
 	// ---------------------------------------------------------------- ghi
@@ -191,15 +206,22 @@ public class ProductServiceImpl implements ProductService {
 		return get(id);
 	}
 
-	/** Dòng tồn kho tự xoá theo nhờ {@code ON DELETE CASCADE}. */
+	/** Tồn kho và dòng ảnh tự xoá theo nhờ {@code ON DELETE CASCADE}; tệp ảnh xoá sau khi commit. */
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	@Override
 	public void delete(long id) {
+		images.deleteFiles(tx.execute(s -> deleteRows(id)));
+	}
+
+	private List<String> deleteRows(long id) {
 		products.lockForWrite(PRODUCT_WRITE_LOCK);
 
 		Product current = find(id);
+		List<String> files = images.lockFilesOf(id);
 		products.delete(current);
 		products.flush();
 		log.info("product.deleted id={} sku={} slug={}", id, current.toRow().sku(), current.toRow().slug());
+		return files;
 	}
 
 	// ---------------------------------------------------------------- tiện ích nối dây
@@ -225,7 +247,7 @@ public class ProductServiceImpl implements ProductService {
 	private AdminProductResponse toAdmin(Product product) {
 		ProductRow row = product.toRow();
 		return ProductMapper.toAdmin(row, stocksOf(List.of(product)).get(row.id()),
-				categories.names().get(row.categoryId()));
+				imagesOf(List.of(product)).getOrDefault(row.id(), List.of()), categories.names().get(row.categoryId()));
 	}
 
 	/** Tồn kho của cả trang trong một truy vấn (không N+1). */
@@ -233,6 +255,10 @@ public class ProductServiceImpl implements ProductService {
 		return inventories.findAllById(page.stream().map(Product::getId).toList())
 			.stream()
 			.collect(Collectors.toMap(Inventory::getProductId, Inventory::toRow));
+	}
+
+	private Map<Long, List<ImageRow>> imagesOf(List<Product> page) {
+		return images.imagesOf(page.stream().map(Product::getId).toList());
 	}
 
 	/** Id tăng dần theo thời điểm tạo nên sắp theo id giảm dần = mới nhất trước, và luôn ổn định. */
