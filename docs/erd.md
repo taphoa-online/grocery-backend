@@ -37,7 +37,7 @@ Cách đọc ký hiệu: `||` đúng một, `|o` không hoặc một, `o{` khôn
 | `category` | Danh mục 2 cấp | ✅ Đã có (tính năng 002, `V2`) |
 | `admin_account`, `admin_auth_session`, `admin_refresh_token`, `admin_login_attempt` | Tài khoản quản trị (vai trò là một cột), phiên đăng nhập, refresh token, bộ đếm đăng nhập sai | ✅ Đã có (tính năng 003, `V3`) |
 | `product`, `inventory` | Sản phẩm, tồn kho | ✅ Đã có (tính năng 004, `V4`) |
-| `product_image` | Ảnh sản phẩm | Dự kiến 004 (phần 2) |
+| `product_image` | Ảnh sản phẩm (tệp nằm ở kho ảnh) | ✅ Đã có (tính năng 004, `V5`) |
 | `cart`, `cart_item` | Giỏ hàng | Dự kiến 005 |
 | `orders`, `order_item`, `payment`, `order_status_history` | Đặt hàng, thanh toán | Dự kiến 006 |
 | `customer`, `address` | Tài khoản khách, sổ địa chỉ | Dự kiến 007 |
@@ -188,3 +188,22 @@ erDiagram
 - Index `(category_id, id)`: danh sách theo danh mục, mới nhất trước.
 - Khách chỉ thấy sản phẩm `visible` thuộc danh mục hiển thị với khách; quy tắc nằm ở hàm pure
   `CategoryScopes`, không viết lại trong SQL.
+
+### Ảnh sản phẩm — `V5__tao_bang_anh_san_pham.sql` (tính năng 004, phần 2)
+
+```mermaid
+erDiagram
+    product ||--o{ product_image : "product_id (CASCADE), tối đa 8"
+    product_image {
+        BIGINT id PK
+        BIGINT product_id FK
+        VARCHAR file_name UK "uuid.jpg / .png / .webp trong kho ảnh"
+        INTEGER size_bytes "1 – 5.242.880"
+        INTEGER sort_order "0..n, có thể có khoảng trống"
+        TIMESTAMPTZ created_at
+    }
+```
+
+- Nội dung ảnh nằm ở kho tương thích S3, bảng chỉ giữ tên tệp. Ghi kho trước rồi mới ghi bảng, xoá bảng trước rồi mới
+  xoá kho: hỏng giữa chừng chỉ để lại tệp thừa, không bao giờ có dòng trỏ tới tệp không tồn tại.
+- Ảnh đại diện là `sort_order` nhỏ nhất, hoà thì `id` nhỏ nhất. Gỡ ảnh không đánh số lại.

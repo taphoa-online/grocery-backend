@@ -130,6 +130,7 @@ class AdminGuardIT {
 		anonymous.get("/api/categories").assertStatus(200);
 		anonymous.get("/api/categories/khong-co/products").assertProblem(404, "CATEGORY_NOT_FOUND");
 		anonymous.get("/api/products/khong-co").assertProblem(404, "PRODUCT_NOT_FOUND");
+		anonymous.get("/api/images/khong-co").assertProblem(404, "NOT_FOUND");
 		anonymous.get("/actuator/health").assertStatus(200);
 	}
 

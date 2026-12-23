@@ -83,6 +83,17 @@ class MigrationIT {
 	}
 
 	@Test
+	void appliesV5OnStartup() {
+		List<MigrationInfo> applied = Arrays.asList(flyway.info().applied());
+
+		assertThat(applied).anySatisfy(m -> {
+			assertThat(m.getVersion().getVersion()).isEqualTo("5");
+			assertThat(m.getState().isApplied()).isTrue();
+			assertThat(m.getState().isFailed()).isFalse();
+		});
+	}
+
+	@Test
 	void secondMigrateExecutesNothing() {
 		assertThat(flyway.migrate().migrationsExecuted).isZero();
 	}
@@ -96,7 +107,8 @@ class MigrationIT {
 		// Mọi bảng trong schema public phải do Flyway tạo. Thêm bảng mới bằng migration thì cập nhật danh
 		// sách này (và docs/erd.md).
 		assertThat(tables).containsExactlyInAnyOrder("flyway_schema_history", "category", "admin_account",
-				"admin_auth_session", "admin_refresh_token", "admin_login_attempt", "product", "inventory");
+				"admin_auth_session", "admin_refresh_token", "admin_login_attempt", "product", "inventory",
+				"product_image");
 	}
 
 	// --- FR-006, US2 #3–#4: dùng schema riêng cho từng case, migration chỉ có trong test ---

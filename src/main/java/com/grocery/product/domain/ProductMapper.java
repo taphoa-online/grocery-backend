@@ -4,11 +4,14 @@ import com.grocery.category.domain.CategoryRow;
 import com.grocery.category.domain.CategoryTree.Found;
 import com.grocery.product.dto.AdminProductListItem;
 import com.grocery.product.dto.AdminProductResponse;
+import com.grocery.product.dto.ImageResponse;
 import com.grocery.product.dto.PublicProductDetailResponse;
 import com.grocery.product.dto.PublicProductDetailResponse.CategoryRef;
 import com.grocery.product.dto.PublicProductDetailResponse.ParentRef;
 import com.grocery.product.dto.PublicProductListItem;
 import com.grocery.product.dto.StockResponse;
+import com.grocery.product.image.domain.ImageFiles;
+import com.grocery.product.image.domain.ImageRow;
 
 import java.util.List;
 
@@ -18,29 +21,43 @@ public final class ProductMapper {
 	private ProductMapper() {
 	}
 
-	public static AdminProductResponse toAdmin(ProductRow p, StockRow stock, String categoryName) {
+	public static AdminProductResponse toAdmin(ProductRow p, StockRow stock, List<ImageRow> images,
+			String categoryName) {
 		return new AdminProductResponse(p.id(), p.categoryId(), categoryName, p.name(), p.slug(), p.description(),
 				p.unit(), p.brand(), p.sku(), p.barcode(), p.price(), p.visible(), p.version(), toStock(stock),
-				p.createdAt(), p.updatedAt());
+				toImages(images), p.createdAt(), p.updatedAt());
 	}
 
-	public static AdminProductListItem toAdminItem(ProductRow p, StockRow stock, String categoryName) {
+	public static AdminProductListItem toAdminItem(ProductRow p, StockRow stock, List<ImageRow> images,
+			String categoryName) {
 		return new AdminProductListItem(p.id(), p.categoryId(), categoryName, p.name(), p.slug(), p.unit(),
-				p.brand(), p.sku(), p.barcode(), p.price(), p.visible(), p.version(), toStock(stock), p.createdAt(),
-				p.updatedAt());
+				p.brand(), p.sku(), p.barcode(), p.price(), p.visible(), p.version(), toStock(stock),
+				toImages(images), p.createdAt(), p.updatedAt());
 	}
 
-	public static PublicProductListItem toPublicItem(ProductRow p, StockRow stock) {
-		return new PublicProductListItem(p.name(), p.slug(), p.unit(), p.brand(), p.price(), stock.inStock(), null);
+	/** @param images đúng thứ tự hiển thị; ảnh đầu tiên là ảnh đại diện */
+	public static PublicProductListItem toPublicItem(ProductRow p, StockRow stock, List<ImageRow> images) {
+		return new PublicProductListItem(p.name(), p.slug(), p.unit(), p.brand(), p.price(), stock.inStock(),
+				images.isEmpty() ? null : ImageFiles.url(images.getFirst().fileName()));
 	}
 
 	/** @param category danh mục của sản phẩm cùng danh mục cha (nếu có) */
-	public static PublicProductDetailResponse toPublicDetail(ProductRow p, StockRow stock, Found category) {
+	public static PublicProductDetailResponse toPublicDetail(ProductRow p, StockRow stock, List<ImageRow> images,
+			Found category) {
 		CategoryRow own = category.node().row();
 		CategoryRow parent = category.parent();
 		return new PublicProductDetailResponse(p.name(), p.slug(), p.description(), p.unit(), p.brand(), p.price(),
-				stock.inStock(), List.of(), new CategoryRef(own.name(), own.slug(),
-						parent == null ? null : new ParentRef(parent.name(), parent.slug())));
+				stock.inStock(), images.stream().map(i -> ImageFiles.url(i.fileName())).toList(),
+				new CategoryRef(own.name(), own.slug(), parent == null ? null
+						: new ParentRef(parent.name(), parent.slug())));
+	}
+
+	public static ImageResponse toImage(ImageRow image) {
+		return new ImageResponse(image.id(), ImageFiles.url(image.fileName()), image.sortOrder());
+	}
+
+	private static List<ImageResponse> toImages(List<ImageRow> images) {
+		return images.stream().map(ProductMapper::toImage).toList();
 	}
 
 	private static StockResponse toStock(StockRow stock) {

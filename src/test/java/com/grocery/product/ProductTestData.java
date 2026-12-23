@@ -3,21 +3,21 @@ package com.grocery.product;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /** Seed / dọn danh mục, sản phẩm, tồn kho trực tiếp bằng SQL cho integration test. */
-final class ProductTestData {
+public final class ProductTestData {
 
 	private final JdbcTemplate jdbc;
 
-	ProductTestData(JdbcTemplate jdbc) {
+	public ProductTestData(JdbcTemplate jdbc) {
 		this.jdbc = jdbc;
 	}
 
-	/** Xoá mọi danh mục, sản phẩm, tồn kho; số SKU tự sinh đếm lại từ 1. */
-	void clear() {
+	/** Xoá mọi danh mục, sản phẩm, tồn kho, dòng ảnh; số SKU tự sinh đếm lại từ 1. */
+	public void clear() {
 		jdbc.execute("TRUNCATE category RESTART IDENTITY CASCADE");
 		jdbc.execute("ALTER SEQUENCE product_sku_seq RESTART");
 	}
 
-	long category(String slug, Long parentId, boolean visible) {
+	public long category(String slug, Long parentId, boolean visible) {
 		return jdbc.queryForObject("""
 				insert into category (parent_id, name, name_key, slug, visible, sort_order, created_at, updated_at)
 				values (?, ?, ?, ?, ?, 0, now(), now()) returning id
@@ -25,7 +25,7 @@ final class ProductTestData {
 	}
 
 	/** Sản phẩm giá 10.000đ; tên, slug, SKU lấy từ {@code slug} (chữ thường ASCII, duy nhất). */
-	long product(String slug, long categoryId, boolean visible, int quantity) {
+	public long product(String slug, long categoryId, boolean visible, int quantity) {
 		long id = jdbc.queryForObject("""
 				insert into product (category_id, name, name_key, slug, unit, sku, price, visible, search_text,
 				                     created_at, updated_at)
@@ -36,7 +36,7 @@ final class ProductTestData {
 	}
 
 	/** Chèn nhanh {@code count} sản phẩm đang hiện ({@code sp-1}, {@code sp-2}…), chia đều vào các danh mục. */
-	void products(int count, long... categoryIds) {
+	public void products(int count, long... categoryIds) {
 		Long[] ids = java.util.Arrays.stream(categoryIds).boxed().toArray(Long[]::new);
 		jdbc.update(con -> {
 			var ps = con.prepareStatement("""
@@ -57,7 +57,7 @@ final class ProductTestData {
 				""");
 	}
 
-	long count() {
+	public long count() {
 		return jdbc.queryForObject("select count(*) from product", Long.class);
 	}
 

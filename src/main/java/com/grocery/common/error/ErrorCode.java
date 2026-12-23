@@ -10,6 +10,7 @@ public enum ErrorCode implements ErrorCodeSpec {
 	MALFORMED_REQUEST(400),
 	NOT_FOUND(404),
 	METHOD_NOT_ALLOWED(405),
+	PAYLOAD_TOO_LARGE(413),
 	UNSUPPORTED_MEDIA_TYPE(415),
 	INTERNAL_ERROR(500);
 
@@ -26,7 +27,7 @@ public enum ErrorCode implements ErrorCodeSpec {
 
 	/**
 	 * Chọn mã lỗi chung cho một lỗi hạ tầng chỉ biết mã HTTP (lỗi do Spring MVC sinh ra).
-	 * 400 → VALIDATION_FAILED, 404, 405, 415 → mã tương ứng, 5xx → INTERNAL_ERROR,
+	 * 400 → VALIDATION_FAILED, 404, 405, 413, 415 → mã tương ứng, 5xx → INTERNAL_ERROR,
 	 * các 4xx khác → MALFORMED_REQUEST.
 	 */
 	public static ErrorCode forHttpStatus(int status) {
@@ -34,6 +35,7 @@ public enum ErrorCode implements ErrorCodeSpec {
 			case 400 -> VALIDATION_FAILED;
 			case 404 -> NOT_FOUND;
 			case 405 -> METHOD_NOT_ALLOWED;
+			case 413 -> PAYLOAD_TOO_LARGE;
 			case 415 -> UNSUPPORTED_MEDIA_TYPE;
 			default -> status >= 500 ? INTERNAL_ERROR : MALFORMED_REQUEST;
 		};
