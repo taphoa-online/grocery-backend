@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 interface ProductRepository extends JpaRepository<Product, Long> {
 
@@ -25,6 +26,8 @@ interface ProductRepository extends JpaRepository<Product, Long> {
 	/** Mọi slug bằng {@code base} hoặc dạng {@code base-…} — đầu vào cho {@code Slugs.allocate}. */
 	@Query("select p.slug from Product p where p.slug = :base or p.slug like concat(:base, '-%')")
 	List<String> findSlugsWithPrefix(@Param("base") String base);
+
+	Optional<Product> findBySlug(String slug);
 
 	@Query(value = "select nextval('product_sku_seq')", nativeQuery = true)
 	long nextSkuNumber();

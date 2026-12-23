@@ -25,7 +25,8 @@ import java.util.Map;
  * <li>{@code POST /api/admin/auth/login|refresh|logout}: ai cũng gọi được (có kiểm {@code X-Requested-With});</li>
  * <li>{@code GET /api/admin/auth/me}, {@code PUT /api/admin/auth/password}: access token hợp lệ;</li>
  * <li>{@code /api/admin/**}: access token có vai trò {@code ADMIN};</li>
- * <li>công khai: {@code GET /api/categories/**}, {@code /actuator/health/**}, {@code /error};</li>
+ * <li>công khai: {@code GET /api/categories/**}, {@code GET /api/products/*}, {@code /actuator/health/**},
+ * {@code /error};</li>
  * <li>còn lại: access token hợp lệ.</li>
  * </ol>
  */
@@ -52,6 +53,7 @@ class SecurityConfig {
 				.requestMatchers(HttpMethod.PUT, auth + "/password").authenticated()
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")
 				.requestMatchers(HttpMethod.GET, "/api/categories", "/api/categories/**").permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/products/*").permitAll()
 				.requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
 				.anyRequest().authenticated())
 			.oauth2ResourceServer(o -> o.bearerTokenResolver(bearerTokenResolver())
