@@ -1,0 +1,37 @@
+# Kiểm tra mỗi PR và mỗi lần cập nhật main. Tên job "ci" dùng làm status check bắt buộc trong ruleset.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Chỉ cần đọc code; không cấp quyền ghi cho token của workflow.
+permissions:
+  contents: read
+
+# Đẩy commit mới lên cùng nhánh thì huỷ lần chạy cũ.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Action ghim theo SHA commit (kèm bản ở chú thích) để tag bị đổi cũng không ảnh hưởng.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Java 21 khớp mise.toml (temurin-21).
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # Unit test + integration test (Testcontainers dùng Docker có sẵn trên runner ubuntu).
+      # Không cần secret: cấu hình test (JWT_SECRET, tài khoản test) nằm ở src/test/resources/config.
+      - run: ./mvnw -B -ntp clean test
