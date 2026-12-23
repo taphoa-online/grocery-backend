@@ -34,6 +34,9 @@ Backend API (Spring Boot 4, Java 21, PostgreSQL) cho website bán tạp hoá. Ph
 - **Hàm pure**: logic quyết định (map mã lỗi, tính toán, dựng payload, biến đổi dữ liệu) tách thành hàm
   pure không import Spring/Jakarta, không tự đọc thời gian hay sinh ngẫu nhiên (truyền vào qua tham số).
   Controller/service chỉ nối dây. Mỗi hàm pure mới/sửa phải có unit test đúng/sai/biên.
+- **Service**: mỗi service gồm interface `XxxService` + cài đặt `XxxServiceImpl` (cùng package). Controller và
+  các service khác chỉ phụ thuộc interface. Logic quyết định vẫn tách thành hàm pure trong `domain/`, không
+  nằm trong `Impl`. (`CategoryService` / `CategoryServiceImpl` là mẫu.)
 - **Lỗi API**: mọi lỗi theo RFC 9457 + `code`, `traceId`, `timestamp`, `errors`. Thêm mã lỗi nghiệp vụ:
   tạo enum implement `ErrorCodeSpec` trong package của tính năng + 1 dòng `error.<MÃ>` trong
   `messages.properties`, rồi `throw new BusinessException(Mã, params)`. Không tự dựng body lỗi.
