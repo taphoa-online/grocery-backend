@@ -43,7 +43,7 @@ server:
     max-swallow-size: 20MB
 
 grocery:
-  # Các job chạy theo lịch (AuthCleanupJob, ImageCleanupJob); chỉ tắt trong test.
+  # Các job chạy theo lịch (AuthCleanupJob, ImageCleanupJob, CartCleanupJob); chỉ tắt trong test.
   scheduling:
     enabled: true
 
