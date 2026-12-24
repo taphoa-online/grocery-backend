@@ -39,7 +39,7 @@ Cách đọc ký hiệu: `||` đúng một, `|o` không hoặc một, `o{` khôn
 | `product`, `inventory` | Sản phẩm, tồn kho | ✅ Đã có (tính năng 004, `V4`) |
 | `product_image` | Ảnh sản phẩm (tệp nằm ở kho ảnh) | ✅ Đã có (tính năng 004, `V5`) |
 | `cart`, `cart_item` | Giỏ hàng của khách vãng lai | ✅ Đã có (tính năng 005, `V6`) |
-| `orders`, `order_item`, `payment`, `order_status_history` | Đặt hàng, thanh toán | Dự kiến 006 |
+| `orders`, `order_item`, `payment`, `order_status_history` | Đơn hàng, món trong đơn, thanh toán, lịch sử đơn | ✅ Đã có (tính năng 006, `V7`) |
 | `customer`, `address` | Tài khoản khách, sổ địa chỉ | Dự kiến 007 |
 
 Tên `orders` (số nhiều) vì `order` là từ khoá SQL.
@@ -238,3 +238,92 @@ erDiagram
 - Index `(expires_at)` để dọn giỏ quá hạn, `(product_id)` để xoá sản phẩm không phải quét cả bảng.
 - Giỏ chỉ giữ "sản phẩm nào, bao nhiêu". Tên, giá, còn hàng luôn đọc từ `product` / `inventory`; không trừ hay giữ tồn.
 - Gắn vào tài khoản (007): migration mới thêm `customer_id`, cho `token_hash` được `NULL`; không sửa `V6`.
+
+### `orders`, `order_item`, `payment`, `order_status_history` — `V7__tao_bang_don_hang.sql` (tính năng 006)
+
+```mermaid
+erDiagram
+    orders  ||--|{ order_item : "order_id (RESTRICT)"
+    product ||--o{ order_item : "product_id (RESTRICT)"
+    orders  ||--o{ payment : "order_id, hiện luôn đúng 1"
+    orders  ||--o{ order_status_history : "order_id"
+    admin_account |o--o{ order_status_history : "admin_id, NULL nếu không phải quản trị viên"
+    orders {
+        BIGINT id PK
+        VARCHAR code UK "DH + 8 ký tự ngẫu nhiên"
+        VARCHAR status "PENDING | CONFIRMED | SHIPPING | COMPLETED | CANCELLED"
+        VARCHAR recipient_name
+        VARCHAR phone "0xxxxxxxxx"
+        VARCHAR address_line
+        VARCHAR ward "phường / xã"
+        VARCHAR province "tỉnh / thành"
+        VARCHAR note "NULL được"
+        BIGINT subtotal "VND"
+        BIGINT discount_total "= 0, để dành khuyến mãi"
+        BIGINT shipping_fee
+        BIGINT grand_total "= subtotal - discount_total + shipping_fee"
+        TIMESTAMPTZ payment_due_at "hạn chuyển khoản, NULL với COD"
+        UUID idempotency_key UK "chống tạo hai đơn"
+        TEXT search_text
+        BIGINT version "optimistic lock"
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+    order_item {
+        BIGINT id PK
+        BIGINT order_id FK
+        BIGINT product_id FK
+        VARCHAR product_name "chép lúc đặt"
+        VARCHAR sku "chép lúc đặt"
+        VARCHAR unit "chép lúc đặt"
+        BIGINT unit_price "chép lúc đặt"
+        INTEGER quantity
+        BIGINT line_total "= unit_price * quantity"
+    }
+    payment {
+        BIGINT id PK
+        BIGINT order_id FK
+        VARCHAR method "COD | BANK_TRANSFER"
+        VARCHAR status "PENDING | SUCCEEDED | FAILED | REFUNDED"
+        BIGINT amount
+        VARCHAR reference "mã giao dịch ngân hàng, NULL được"
+        TIMESTAMPTZ paid_at "NULL được"
+        TIMESTAMPTZ refunded_at "NULL được"
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+    order_status_history {
+        BIGINT id PK
+        BIGINT order_id FK
+        VARCHAR event
+        VARCHAR from_status "NULL khi vừa đặt"
+        VARCHAR to_status
+        VARCHAR payment_status
+        VARCHAR actor "CUSTOMER | ADMIN | SYSTEM"
+        BIGINT admin_id FK "có khi và chỉ khi actor = ADMIN"
+        VARCHAR reason "NULL được"
+        TIMESTAMPTZ created_at
+    }
+```
+
+Trạng thái đơn:
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING: khách đặt (trừ tồn)
+    PENDING --> CONFIRMED: COD – cửa hàng xác nhận / chuyển khoản – đã nhận tiền
+    CONFIRMED --> SHIPPING: giao đi
+    SHIPPING --> COMPLETED: giao xong (COD – đã thu tiền)
+    PENDING --> CANCELLED: khách / quản trị viên / hệ thống khi quá hạn
+    CONFIRMED --> CANCELLED: quản trị viên
+    SHIPPING --> CANCELLED: quản trị viên (khách không nhận)
+    COMPLETED --> [*]
+    CANCELLED --> [*]
+```
+
+- Vào `CANCELLED` luôn hoàn tồn, và không có đường ra nên không thể hoàn hai lần.
+- Đơn đã huỷ mà `payment.status = SUCCEEDED` nghĩa là **cần hoàn tiền** (huỷ sau khi đã trả, hoặc tiền tới muộn).
+- Đơn không bao giờ bị xoá; lịch sử chỉ thêm. Vì vậy sản phẩm đã có đơn (kể cả đơn đã huỷ) không xoá được, chỉ ẩn được.
+- Ảnh không chép vào đơn: hiện ảnh hiện tại của sản phẩm.
+- Index: `orders (status, id)`, `(phone)`, `(created_at)`, `(payment_due_at)` cho đơn `PENDING`; `order_item (product_id)`.
+- Gắn vào tài khoản (007): migration mới thêm `customer_id` cho phép `NULL`; không sửa `V7`.

@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import static com.grocery.product.ProductErrorCode.PRODUCT_BARCODE_DUPLICATED;
 import static com.grocery.product.ProductErrorCode.PRODUCT_CATEGORY_NOT_FOUND;
+import static com.grocery.product.ProductErrorCode.PRODUCT_IN_USE;
 import static com.grocery.product.ProductErrorCode.PRODUCT_NAME_DUPLICATED;
 import static com.grocery.product.ProductErrorCode.PRODUCT_SKU_DUPLICATED;
 import static com.grocery.product.ProductErrorCode.PRODUCT_STOCK_CONFLICT;
@@ -35,6 +36,11 @@ public final class ProductRules {
 
 	public static Optional<RuleViolation> checkStockVersion(long expected, long actual) {
 		return violationIf(expected != actual, PRODUCT_STOCK_CONFLICT);
+	}
+
+	/** Đơn cũ phải còn trỏ tới được sản phẩm nên sản phẩm đã có đơn chỉ được ẩn. */
+	public static Optional<RuleViolation> checkDeletable(boolean ordered) {
+		return violationIf(ordered, PRODUCT_IN_USE);
 	}
 
 	private static Optional<RuleViolation> violationIf(boolean condition, ProductErrorCode code) {

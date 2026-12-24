@@ -8,6 +8,7 @@ import java.util.Optional;
 
 import static com.grocery.product.ProductErrorCode.PRODUCT_BARCODE_DUPLICATED;
 import static com.grocery.product.ProductErrorCode.PRODUCT_CATEGORY_NOT_FOUND;
+import static com.grocery.product.ProductErrorCode.PRODUCT_IN_USE;
 import static com.grocery.product.ProductErrorCode.PRODUCT_NAME_DUPLICATED;
 import static com.grocery.product.ProductErrorCode.PRODUCT_SKU_DUPLICATED;
 import static com.grocery.product.ProductErrorCode.PRODUCT_STOCK_CONFLICT;
@@ -55,6 +56,12 @@ class ProductRulesTest {
 	void stockVersion() {
 		assertThat(ProductRules.checkStockVersion(0, 0)).isEmpty();
 		assertThat(code(ProductRules.checkStockVersion(0, 1))).contains(PRODUCT_STOCK_CONFLICT);
+	}
+
+	@Test
+	void orderedProductCannotBeDeleted() {
+		assertThat(code(ProductRules.checkDeletable(true))).contains(PRODUCT_IN_USE);
+		assertThat(ProductRules.checkDeletable(false)).isEmpty();
 	}
 
 }

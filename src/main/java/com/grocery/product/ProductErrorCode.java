@@ -28,6 +28,9 @@ public enum ProductErrorCode implements ErrorCodeSpec {
 	/** {@code version} của tồn kho khác bản hiện tại: số tồn vừa thay đổi. */
 	PRODUCT_STOCK_CONFLICT(409),
 
+	/** Sản phẩm đã có trong đơn hàng nên không xoá được, chỉ ẩn được. */
+	PRODUCT_IN_USE(409),
+
 	/** Ảnh không tồn tại hoặc thuộc sản phẩm khác. */
 	PRODUCT_IMAGE_NOT_FOUND(404),
 

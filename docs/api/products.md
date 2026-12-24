@@ -92,7 +92,9 @@ Lỗi: `400` → `404 PRODUCT_NOT_FOUND` → `409 PRODUCT_STOCK_CONFLICT`.
 
 ### `DELETE /api/admin/products/{id}` → `204`
 
-Xoá hẳn cùng ảnh, kể cả còn tồn; tên, SKU, mã vạch dùng lại được. Lỗi: `404 PRODUCT_NOT_FOUND`.
+Xoá hẳn cùng ảnh, kể cả còn tồn; tên, SKU, mã vạch dùng lại được.
+Sản phẩm đã có trong đơn hàng (kể cả đơn đã huỷ) thì không xoá được, chỉ ẩn được.
+Lỗi: `404 PRODUCT_NOT_FOUND` → `409 PRODUCT_IN_USE`.
 
 ### `POST /api/admin/products/{id}/images` → `201` + `Location`
 
@@ -168,6 +170,7 @@ Lỗi: `404 NOT_FOUND` · `503 PRODUCT_IMAGE_STORE_UNAVAILABLE`.
 | `PRODUCT_BARCODE_DUPLICATED` | 409 | Mã vạch đã tồn tại |
 | `PRODUCT_VERSION_CONFLICT` | 409 | Dữ liệu đã bị người khác thay đổi, vui lòng tải lại |
 | `PRODUCT_STOCK_CONFLICT` | 409 | Số tồn vừa thay đổi, vui lòng tải lại |
+| `PRODUCT_IN_USE` | 409 | Sản phẩm đã có trong đơn hàng nên không xoá được, hãy ẩn sản phẩm |
 | `PRODUCT_IMAGE_NOT_FOUND` | 404 | Không tìm thấy ảnh |
 | `PRODUCT_IMAGE_INVALID` | 422 | Tệp không phải ảnh JPEG, PNG hoặc WebP |
 | `PRODUCT_IMAGE_LIMIT_REACHED` | 422 | Mỗi sản phẩm có tối đa {max} ảnh |
