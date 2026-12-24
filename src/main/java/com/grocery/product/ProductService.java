@@ -1,6 +1,7 @@
 package com.grocery.product;
 
 import com.grocery.common.web.PageResponse;
+import com.grocery.product.domain.SellableProduct;
 import com.grocery.product.dto.AdminProductListItem;
 import com.grocery.product.dto.AdminProductResponse;
 import com.grocery.product.dto.CreateProductRequest;
@@ -9,6 +10,10 @@ import com.grocery.product.dto.PublicProductDetailResponse;
 import com.grocery.product.dto.PublicProductListItem;
 import com.grocery.product.dto.UpdateProductRequest;
 import com.grocery.product.dto.UpdateStockRequest;
+
+import java.util.Collection;
+import java.util.Map;
+import java.util.Optional;
 
 /**
  * Hợp đồng nghiệp vụ sản phẩm. Cài đặt ở {@link ProductServiceImpl}.
@@ -40,5 +45,16 @@ public interface ProductService {
 
 	/** Xoá hẳn cùng tồn kho, kể cả còn hàng (FR-019). */
 	void delete(long id);
+
+	// ---------------------------------------------------------------- cho tính năng khác (giỏ hàng)
+
+	/**
+	 * Gọi trong transaction trước khi ghi bản ghi trỏ tới sản phẩm: giữ sản phẩm không bị xoá tới hết transaction,
+	 * không cản CMS sửa giá hay tồn kho. Sản phẩm đang ẩn vẫn được trả ({@code visible = false}); slug lạ → rỗng.
+	 */
+	Optional<SellableProduct> lockForCart(String slug);
+
+	/** Tình trạng hiện tại của nhiều sản phẩm theo id; sản phẩm không còn tồn tại thì không có trong kết quả. */
+	Map<Long, SellableProduct> cartProducts(Collection<Long> ids);
 
 }

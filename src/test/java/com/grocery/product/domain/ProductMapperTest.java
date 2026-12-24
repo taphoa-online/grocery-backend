@@ -15,6 +15,7 @@ import java.lang.reflect.RecordComponent;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -132,6 +133,16 @@ class ProductMapperTest {
 
 		assertThat(r.category().parent()).isNull();
 		assertThat(r.inStock()).isFalse();
+	}
+
+	@Test
+	void sellableNeedsBothProductAndCategoryVisible() {
+		assertThat(ProductMapper.toSellable(COCA, stock(5), IMAGES, Set.of(7L))).isEqualTo(new SellableProduct(12,
+				"coca-cola-lon", "Coca-Cola lon", "lon", "/api/images/b.png", 10_000, true, 5));
+		assertThat(ProductMapper.toSellable(COCA, stock(5), IMAGES, Set.of(1L)).visible()).as("danh mục ẩn").isFalse();
+		assertThat(ProductMapper.toSellable(COCA, stock(5), IMAGES, Set.of()).visible()).isFalse();
+		assertThat(ProductMapper.toSellable(MINIMAL, stock(0), List.of(), Set.of(7L)))
+			.isEqualTo(new SellableProduct(13, "muoi", "Muối", "gói", null, 1, false, 0));
 	}
 
 	/** Thêm trường mới vào DTO công khai phải là quyết định có chủ đích (FR-024). */

@@ -37,6 +37,10 @@ interface ProductRepository extends JpaRepository<Product, Long> {
 
 	Optional<Product> findBySlug(String slug);
 
+	/** Giữ sản phẩm không bị xoá tới hết transaction; {@code null} nếu không có. Gọi trước khi đọc sản phẩm. */
+	@Query(value = "select id from product where slug = :slug for key share", nativeQuery = true)
+	Long lockForReference(@Param("slug") String slug);
+
 	@Query(value = "select nextval('product_sku_seq')", nativeQuery = true)
 	long nextSkuNumber();
 

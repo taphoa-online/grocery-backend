@@ -133,7 +133,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		String detail = MessageTemplates.fill(message(ex.errorCode().messageKey(), null), ex.params());
 		HttpHeaders headers = new HttpHeaders();
 		ErrorHeaders.from(ex.params()).forEach(headers::set);
-		return respond(ex.errorCode(), detail, List.of(), headers, request);
+		List<FieldErrorItem> errors = ex.fieldErrors().stream().map(this::withMessage).toList();
+		return respond(ex.errorCode(), detail, errors, headers, request);
 	}
 
 	@ExceptionHandler(Exception.class)

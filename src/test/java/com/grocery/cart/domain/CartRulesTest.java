@@ -4,6 +4,7 @@ import com.grocery.cart.CartErrorCode;
 import com.grocery.cart.domain.AddPlan.AlreadyAdded;
 import com.grocery.cart.domain.AddPlan.Rejected;
 import com.grocery.cart.domain.AddPlan.SetQuantity;
+import com.grocery.common.error.FieldErrorItem;
 import com.grocery.common.error.RuleViolation;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -96,6 +97,14 @@ class CartRulesTest {
 			.contains(new RuleViolation(CART_STOCK_INSUFFICIENT, Map.of("max", 3)));
 		assertThat(CartRules.checkQuantity(1, 0))
 			.contains(new RuleViolation(CART_STOCK_INSUFFICIENT, Map.of("max", 0)));
+	}
+
+	@Test
+	void onlyStockViolationTellsHowManyAreLeft() {
+		assertThat(CartRules.fieldErrors(new RuleViolation(CART_STOCK_INSUFFICIENT, Map.of("max", 3))))
+			.containsExactly(new FieldErrorItem("quantity", "MAX", Map.of("max", 3), null));
+		assertThat(CartRules.fieldErrors(new RuleViolation(CART_ITEM_LIMIT_REACHED, Map.of("max", 50)))).isEmpty();
+		assertThat(CartRules.fieldErrors(new RuleViolation(CART_QUANTITY_LIMIT_REACHED, Map.of("max", 99)))).isEmpty();
 	}
 
 	@ParameterizedTest

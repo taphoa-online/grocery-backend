@@ -48,7 +48,7 @@ public interface CategoryService {
 	/** Xoá hẳn; chặn khi còn danh mục con hoặc sản phẩm (FR-013, FR-015). */
 	void delete(long id);
 
-	// ---------------------------------------------------------------- cho tính năng khác (sản phẩm)
+	// ---------------------------------------------------------------- cho tính năng khác (sản phẩm, giỏ hàng)
 
 	/**
 	 * Gọi trong transaction trước khi ghi bản ghi trỏ tới danh mục: giữ danh mục không bị xoá tới hết
@@ -64,6 +64,9 @@ public interface CategoryService {
 
 	/** Id các danh mục khách thấy khi mở {@code slug}; rỗng nếu khách không thấy danh mục đó. */
 	Optional<Set<Long>> publicScope(String slug);
+
+	/** Id mọi danh mục khách thấy được. */
+	Set<Long> visibleIds();
 
 	/** Danh mục kèm danh mục cha nếu khách thấy được, ngược lại rỗng. */
 	Optional<Found> publicCategory(long id);

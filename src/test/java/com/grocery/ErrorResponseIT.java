@@ -149,7 +149,19 @@ class ErrorResponseIT {
 
 		r.assertProblem(409, "TEST_CONFLICT");
 		assertThat(r.json.get("title").asString()).isEqualTo("Conflict");
+		assertThat(r.json.get("errors")).isEmpty();
 		assertThat(r.response.headers().firstValue("Retry-After")).isEmpty();
+	}
+
+	@Test
+	void businessExceptionCanCarryFieldErrors() throws Exception {
+		Result r = send("GET", "/api/__test/business-field", null, null, null);
+
+		r.assertProblem(409, "TEST_CONFLICT");
+		JsonNode error = fieldError(r.json.get("errors"), "quantity");
+		assertThat(error.get("reason").asString()).isEqualTo("MAX");
+		assertThat(error.get("params").get("max").asInt()).isEqualTo(3);
+		assertThat(error.get("message").asString()).isEqualTo("Giá trị phải nhỏ hơn hoặc bằng 3");
 	}
 
 	@Test

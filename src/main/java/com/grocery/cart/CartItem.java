@@ -1,5 +1,6 @@
 package com.grocery.cart;
 
+import com.grocery.cart.domain.CartItemRow;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -42,6 +43,18 @@ class CartItem {
 		this.lastAddKey = addKey;
 		this.createdAt = now;
 		this.updatedAt = now;
+	}
+
+	/** Khách thêm món đã có: {@code quantity} là số mới sau khi cộng dồn. */
+	void add(int quantity, long price, UUID addKey, Instant now) {
+		this.quantity = quantity;
+		this.priceWhenAdded = price;
+		this.lastAddKey = addKey;
+		this.updatedAt = now;
+	}
+
+	CartItemRow toRow() {
+		return new CartItemRow(productId, quantity, priceWhenAdded, lastAddKey);
 	}
 
 }

@@ -3,6 +3,7 @@ package com.grocery.support;
 import com.grocery.common.error.BusinessException;
 import com.grocery.common.error.ErrorHeaders;
 import com.grocery.common.error.ErrorCodeSpec;
+import com.grocery.common.error.FieldErrorItem;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Min;
@@ -65,6 +66,12 @@ public class TestErrorController {
 	@GetMapping("/business")
 	public String business() {
 		throw new BusinessException(TestErrorCode.TEST_CONFLICT, Map.of("ten", "Mì gói"));
+	}
+
+	@GetMapping("/business-field")
+	public String businessField() {
+		throw new BusinessException(TestErrorCode.TEST_CONFLICT, Map.of(),
+				List.of(new FieldErrorItem("quantity", "MAX", Map.of("max", 3), null)));
 	}
 
 	@GetMapping("/business-retry")

@@ -210,6 +210,12 @@ public class CategoryServiceImpl implements CategoryService {
 
 	@Transactional(readOnly = true)
 	@Override
+	public Set<Long> visibleIds() {
+		return CategoryScopes.visibleIds(repository.findAllRows());
+	}
+
+	@Transactional(readOnly = true)
+	@Override
 	public Optional<Found> publicCategory(long id) {
 		return CategoryScopes.publicCategory(repository.findAllRows(), id);
 	}

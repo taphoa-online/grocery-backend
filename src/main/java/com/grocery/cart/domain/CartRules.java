@@ -4,8 +4,11 @@ import com.grocery.cart.CartErrorCode;
 import com.grocery.cart.domain.AddPlan.AlreadyAdded;
 import com.grocery.cart.domain.AddPlan.Rejected;
 import com.grocery.cart.domain.AddPlan.SetQuantity;
+import com.grocery.common.error.ConstraintReasonMapper;
+import com.grocery.common.error.FieldErrorItem;
 import com.grocery.common.error.RuleViolation;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,6 +52,16 @@ public final class CartRules {
 	public static Optional<RuleViolation> checkQuantity(int quantity, int stock) {
 		return quantity <= stock ? Optional.empty()
 				: Optional.of(violation(CartErrorCode.CART_STOCK_INSUFFICIENT, stock));
+	}
+
+	/**
+	 * Lỗi theo trường đi kèm vi phạm: thiếu hàng thì cho biết còn bao nhiêu, theo dạng lỗi nhập liệu của ô số lượng.
+	 * Đây là chỗ duy nhất khách biết số tồn, và chỉ khi đặt quá.
+	 */
+	public static List<FieldErrorItem> fieldErrors(RuleViolation violation) {
+		return violation.code() == CartErrorCode.CART_STOCK_INSUFFICIENT
+				? List.of(new FieldErrorItem("quantity", ConstraintReasonMapper.MAX, violation.params(), null))
+				: List.of();
 	}
 
 	private static AddPlan rejected(CartErrorCode code, int max) {
