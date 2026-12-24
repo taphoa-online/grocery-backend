@@ -94,6 +94,17 @@ class MigrationIT {
 	}
 
 	@Test
+	void appliesV6OnStartup() {
+		List<MigrationInfo> applied = Arrays.asList(flyway.info().applied());
+
+		assertThat(applied).anySatisfy(m -> {
+			assertThat(m.getVersion().getVersion()).isEqualTo("6");
+			assertThat(m.getState().isApplied()).isTrue();
+			assertThat(m.getState().isFailed()).isFalse();
+		});
+	}
+
+	@Test
 	void secondMigrateExecutesNothing() {
 		assertThat(flyway.migrate().migrationsExecuted).isZero();
 	}
@@ -108,7 +119,7 @@ class MigrationIT {
 		// sách này (và docs/erd.md).
 		assertThat(tables).containsExactlyInAnyOrder("flyway_schema_history", "category", "admin_account",
 				"admin_auth_session", "admin_refresh_token", "admin_login_attempt", "product", "inventory",
-				"product_image");
+				"product_image", "cart", "cart_item");
 	}
 
 	// --- FR-006, US2 #3–#4: dùng schema riêng cho từng case, migration chỉ có trong test ---

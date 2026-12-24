@@ -1,0 +1,47 @@
+package com.grocery.cart;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/** Bảng {@code cart_item}: mỗi sản phẩm một dòng trong một giỏ. */
+@Entity
+class CartItem {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	private Long cartId;
+
+	private Long productId;
+
+	private int quantity;
+
+	/** Chỉ để báo giá đổi, không dùng tính tiền. */
+	private long priceWhenAdded;
+
+	private UUID lastAddKey;
+
+	private Instant createdAt;
+
+	private Instant updatedAt;
+
+	protected CartItem() {
+	}
+
+	CartItem(long cartId, long productId, int quantity, long price, UUID addKey, Instant now) {
+		this.cartId = cartId;
+		this.productId = productId;
+		this.quantity = quantity;
+		this.priceWhenAdded = price;
+		this.lastAddKey = addKey;
+		this.createdAt = now;
+		this.updatedAt = now;
+	}
+
+}
