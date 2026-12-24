@@ -10,6 +10,7 @@ import com.grocery.product.dto.ImageResponse;
 import com.grocery.product.dto.ReorderImagesRequest;
 import com.grocery.product.image.domain.ImageFiles;
 import com.grocery.product.image.domain.ImageFiles.ImageType;
+import com.grocery.product.image.domain.ImageMetadata;
 import com.grocery.product.image.domain.ImageRow;
 import com.grocery.product.image.domain.ImageRules;
 import org.slf4j.Logger;
@@ -62,22 +63,23 @@ class ProductImageServiceImpl implements ProductImageService {
 		if (!images.productExists(productId)) {
 			throw productNotFound();
 		}
-		ImageType type = ImageFiles.detect(content)
-			.orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_IMAGE_INVALID));
+		ImageType type = ImageFiles.detect(content).orElseThrow(ProductImageServiceImpl::imageInvalid);
+		// Ảnh xem được công khai: không bao giờ ghi nguyên tệp gốc vào kho, vì có thể kèm vị trí chụp.
+		byte[] clean = ImageMetadata.strip(type, content).orElseThrow(ProductImageServiceImpl::imageInvalid);
 		throwIf(ImageRules.checkLimit(images.countByProductId(productId)));
 
 		String fileName = ImageFiles.fileName(UUID.randomUUID(), type);
-		store.put(fileName, content, type.contentType());
+		store.put(fileName, clean, type.contentType());
 		ImageRow saved;
 		try {
-			saved = tx.execute(s -> insert(productId, fileName, content.length));
+			saved = tx.execute(s -> insert(productId, fileName, clean.length));
 		}
 		catch (RuntimeException ex) {
 			deleteFiles(List.of(fileName));
 			throw ex;
 		}
-		log.info("product.image.added productId={} imageId={} file={} bytes={}", productId, saved.id(), fileName,
-				content.length);
+		log.info("product.image.added productId={} imageId={} file={} bytes={} removedBytes={}", productId, saved.id(),
+				fileName, clean.length, content.length - clean.length);
 		return ProductMapper.toImage(saved);
 	}
 
@@ -165,6 +167,10 @@ class ProductImageServiceImpl implements ProductImageService {
 
 	private static BusinessException productNotFound() {
 		return new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND);
+	}
+
+	private static BusinessException imageInvalid() {
+		return new BusinessException(ProductErrorCode.PRODUCT_IMAGE_INVALID);
 	}
 
 	private static void throwIf(Optional<RuleViolation> violation) {
