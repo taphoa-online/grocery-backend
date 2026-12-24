@@ -53,6 +53,13 @@ class CartItem {
 		this.updatedAt = now;
 	}
 
+	/** Khách đặt số lượng mới ở trang giỏ, lúc đã thấy giá hiện tại. */
+	void setQuantity(int quantity, long price, Instant now) {
+		this.quantity = quantity;
+		this.priceWhenAdded = price;
+		this.updatedAt = now;
+	}
+
 	CartItemRow toRow() {
 		return new CartItemRow(productId, quantity, priceWhenAdded, lastAddKey);
 	}

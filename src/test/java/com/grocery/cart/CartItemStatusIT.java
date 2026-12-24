@@ -95,6 +95,10 @@ class CartItemStatusIT {
 		assertThat(item.get("price").asLong()).isEqualTo(12_000);
 		assertThat(item.get("previousPrice").asLong()).isEqualTo(10_000);
 
+		item = client.set("coca", 3).assertStatus(200).json().get("items").get(0);
+		assertThat(item.get("previousPrice").isNull()).isTrue();
+
+		jdbc.update("update product set price = 13000 where id = ?", coca);
 		item = client.add("coca", 1).assertStatus(200).json().get("items").get(0);
 		assertThat(item.get("previousPrice").isNull()).isTrue();
 	}

@@ -217,7 +217,107 @@ class CartIT {
 		assertThat(r.json().get("errors").get(0).get("reason").asString()).isEqualTo(reason);
 	}
 
+	// ---------------------------------------------------------------- sửa số lượng, bỏ món
+
+	@Test
+	void setQuantityReplacesInsteadOfAdding() {
+		client.add("coca", 2);
+		client.add("pepsi", 1);
+
+		assertThat(quantity(client.set("coca", 7), "coca")).isEqualTo(7);
+		assertThat(quantity(client.set("coca", 7), "coca")).as("gửi lại vẫn vậy").isEqualTo(7);
+		Response r = client.set("coca", 1);
+		assertThat(slugs(r)).containsExactly("coca", "pepsi");
+		assertThat(r.json().get("totalQuantity").asInt()).isEqualTo(2);
+	}
+
+	/** Lần thêm bị quá giờ, khách sửa số rồi trình duyệt mới gửi lại: không được cộng thêm. */
+	@Test
+	void lateRetryAfterSetQuantityChangesNothing() {
+		UUID key = UUID.randomUUID();
+		client.add("coca", 2, key);
+		client.set("coca", 5);
+
+		assertThat(quantity(client.add("coca", 2, key), "coca")).isEqualTo(5);
+	}
+
+	@Test
+	void setQuantityOverStockTellsRemainingAndChangesNothing() {
+		client.add("coca", 2);
+
+		Response r = client.set("coca", 11).assertProblem(422, "CART_STOCK_INSUFFICIENT");
+
+		assertThat(r.json().get("errors").get(0).get("params").get("max").asInt()).isEqualTo(10);
+		assertThat(quantity(client.get(), "coca")).isEqualTo(2);
+		assertThat(quantity(client.set("coca", 10), "coca")).as("vừa đúng tồn").isEqualTo(10);
+	}
+
+	@Test
+	void setQuantityErrorsInContractOrder() {
+		newClient().set("coca", 1).assertProblem(404, "CART_ITEM_NOT_FOUND");
+		client.add("coca", 2);
+		client.set("pepsi", 1).assertProblem(404, "CART_ITEM_NOT_FOUND");
+		client.set("khong-co", 1).assertProblem(404, "CART_ITEM_NOT_FOUND");
+		jdbc.update("update product set visible = false");
+		client.set("pepsi", 1).assertProblem(404, "CART_ITEM_NOT_FOUND");
+		client.set("coca", 99).assertProblem(404, "PRODUCT_NOT_FOUND");
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "0, MIN", "100, MAX", "1.5, INVALID_FORMAT", "null, REQUIRED" })
+	void setQuantityValidates(String value, String reason) {
+		client.add("coca", 2);
+
+		Response r = client.send("PUT", CartClient.ITEMS + "/coca", "{\"quantity\":" + value + "}")
+			.assertProblem(400, "VALIDATION_FAILED");
+
+		assertThat(r.errorFields()).containsExactly("quantity");
+		assertThat(r.json().get("errors").get(0).get("reason").asString()).isEqualTo(reason);
+	}
+
+	@Test
+	void removeIsRepeatableAndLastItemLeavesEmptyCart() {
+		client.add("coca", 2);
+		client.add("pepsi", 1);
+
+		assertThat(slugs(client.remove("coca"))).containsExactly("pepsi");
+		assertThat(slugs(client.remove("coca"))).containsExactly("pepsi");
+		assertThat(slugs(client.remove("khong-co"))).containsExactly("pepsi");
+		Response r = client.remove("pepsi");
+		assertThat(slugs(r)).isEmpty();
+		assertThat(r.json().get("expiresAt").isNull()).as("giỏ vẫn còn, chỉ là rỗng").isFalse();
+
+		assertThat(quantity(client.add("coca", 1), "coca")).isEqualTo(1);
+		assertThat(data.count("cart")).isEqualTo(1);
+	}
+
+	@Test
+	void hiddenItemCanBeRemoved() {
+		client.add("coca", 2);
+		jdbc.update("update product set visible = false");
+
+		assertThat(slugs(client.remove("coca"))).isEmpty();
+	}
+
+	@Test
+	void removeWithoutCartCreatesNothing() {
+		assertThat(slugs(client.remove("coca"))).isEmpty();
+		assertThat(data.count("cart")).isZero();
+	}
+
 	// ---------------------------------------------------------------- hạn dùng
+
+	@Test
+	void setQuantityAndRemoveAlsoExtend() {
+		client.add("coca", 1);
+		clock.advance(Duration.ofDays(20));
+		client.set("coca", 2);
+		clock.advance(Duration.ofDays(20));
+		client.remove("khong-co");
+		clock.advance(Duration.ofDays(20));
+
+		assertThat(quantity(client.get(), "coca")).isEqualTo(2);
+	}
 
 	@Test
 	void changingCartExtendsItButViewingDoesNot() {

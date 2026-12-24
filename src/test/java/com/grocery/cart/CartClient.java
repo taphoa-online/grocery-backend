@@ -43,6 +43,14 @@ final class CartClient {
 				quantity, key));
 	}
 
+	Response set(String slug, int quantity) {
+		return send("PUT", ITEMS + "/" + slug, "{\"quantity\":" + quantity + "}");
+	}
+
+	Response remove(String slug) {
+		return send("DELETE", ITEMS + "/" + slug, null);
+	}
+
 	Response send(String method, String path, String json) {
 		Response r = api.send(method, path, json, token == null ? Map.of() : Map.of(CartController.TOKEN_HEADER, token));
 		r.raw().headers().firstValue(CartController.TOKEN_HEADER).ifPresent(t -> token = t);

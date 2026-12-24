@@ -55,6 +55,20 @@ class CartSecurityIT {
 	}
 
 	@Test
+	void othersCannotChangeMyCart() {
+		CartClient a = newClient();
+		a.add("coca", 2);
+		CartClient b = newClient();
+		b.add("coca", 5);
+
+		b.set("coca", 9).assertStatus(200);
+		b.remove("coca").assertStatus(200);
+		newClient().withToken("A".repeat(43)).set("coca", 9).assertProblem(404, "CART_ITEM_NOT_FOUND");
+
+		assertThat(CartIT.quantity(a.get(), "coca")).isEqualTo(2);
+	}
+
+	@Test
 	void wrongTokenSeesNothing() {
 		CartClient owner = newClient();
 		owner.add("coca", 2);
@@ -86,11 +100,13 @@ class CartSecurityIT {
 		client.add("coca", 1);
 		client.add("coca", 9).assertProblem(422, "CART_STOCK_INSUFFICIENT");
 		client.send("POST", CartClient.ITEMS, "{").assertProblem(400, "MALFORMED_REQUEST");
+		client.set("coca", 2);
+		client.remove("coca");
 		client.get();
 
 		String hash = jdbc.queryForObject("select token_hash from cart", String.class);
 		assertThat(hash).isNotEqualTo(client.token());
-		assertThat(output).contains("cart.created", "cart.item.added").doesNotContain(client.token(), hash);
+		assertThat(output).contains("cart.created", "cart.item.added", "cart.item.updated", "cart.item.removed").doesNotContain(client.token(), hash);
 	}
 
 	@Test
@@ -99,6 +115,7 @@ class CartSecurityIT {
 		anonymous.get("/api/cart/khac").assertProblem(401, "AUTH_REQUIRED");
 		anonymous.get("/api/cart/items").assertProblem(401, "AUTH_REQUIRED");
 		anonymous.delete("/api/cart").assertProblem(401, "AUTH_REQUIRED");
+		anonymous.put("/api/cart/items/coca/khac", "{}").assertProblem(401, "AUTH_REQUIRED");
 		anonymous.post("/api/cart", "{}").assertProblem(401, "AUTH_REQUIRED");
 	}
 
