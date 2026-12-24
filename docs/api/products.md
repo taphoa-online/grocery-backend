@@ -104,7 +104,9 @@ Lỗi: `400 VALIDATION_FAILED` (thiếu `file`) · `404 PRODUCT_NOT_FOUND` · `4
 
 - CMS nên kiểm dung lượng **trước khi gửi**: tệp lớn hơn khoảng 20MB có thể bị ngắt kết nối trước khi nhận được lỗi.
 - Nhiều ảnh: gửi lần lượt từng tệp để giữ đúng thứ tự.
-- Tệp được lưu nguyên gốc: không đổi cỡ, không xoá EXIF (ảnh chụp điện thoại có thể chứa vị trí).
+- Trước khi lưu, thông tin riêng tư trong tệp bị xoá (vị trí và thời gian chụp, tên máy, ghi chú, ảnh / video nối sau
+  ảnh). Hình, màu và hướng xoay giữ nguyên; không đổi cỡ, không nén lại.
+- Tệp hỏng cấu trúc (không chỉ sai loại) cũng trả `422 PRODUCT_IMAGE_INVALID`.
 
 ### `PUT /api/admin/products/{id}/images/order` → `204`
 
@@ -152,7 +154,7 @@ hợp không tồn tại, bị ẩn, danh mục không hiển thị (khách khô
 `Cache-Control: public, max-age=31536000, immutable`: tệp không bao giờ bị ghi đè nên trình duyệt / CDN giữ được mãi.
 Lỗi: `404 NOT_FOUND` · `503 PRODUCT_IMAGE_STORE_UNAVAILABLE`.
 
-- Ảnh trả về là **tệp gốc, có thể tới 5MB**: storefront phải dùng `next/image` (hoặc tương đương) để thu nhỏ.
+- Ảnh trả về giữ **nguyên cỡ đã tải lên, có thể tới 5MB**: storefront phải dùng `next/image` (hoặc tương đương) để thu nhỏ.
 - Ai biết đúng tên tệp (UUID ngẫu nhiên) đều xem được, kể cả ảnh của sản phẩm đang ẩn.
 
 ## Mã lỗi
