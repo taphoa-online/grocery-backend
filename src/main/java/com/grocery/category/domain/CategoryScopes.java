@@ -23,6 +23,14 @@ public final class CategoryScopes {
 		return CategoryTree.findBySlug(CategoryTree.build(rows, Mode.PUBLIC), slug).map(CategoryScopes::idsOf);
 	}
 
+	/** Id mọi danh mục khách thấy được. */
+	public static Set<Long> visibleIds(List<CategoryRow> rows) {
+		return CategoryTree.build(rows, Mode.PUBLIC)
+			.stream()
+			.flatMap(root -> idsOf(new Found(root, null)).stream())
+			.collect(Collectors.toUnmodifiableSet());
+	}
+
 	/** Danh mục và cha của nó nếu khách thấy được, ngược lại rỗng. */
 	public static Optional<Found> publicCategory(List<CategoryRow> rows, Long id) {
 		return CategoryTree.findById(CategoryTree.build(rows, Mode.PUBLIC), id);

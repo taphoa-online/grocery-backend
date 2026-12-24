@@ -28,10 +28,11 @@ Backend API (Spring Boot 4, Java 21, PostgreSQL) cho website bán tạp hoá. Ph
 - `com.grocery.product` — sản phẩm và tồn kho, cùng cấu trúc. `product` gọi `CategoryService`; `category` **không**
   phụ thuộc `product` (cần hỏi ngược thì qua interface `CategoryUsage` do `product` cài đặt).
 - `com.grocery.product.image` — ảnh sản phẩm: `ImageStore` (kho tương thích S3, cài đặt `S3ImageStore`), dịch vụ, job dọn.
+- `com.grocery.cart` — giỏ hàng khách vãng lai, cùng cấu trúc. `cart` gọi `ProductService`; `product` **không** phụ thuộc
+  `cart` (xoá sản phẩm thì món trong giỏ tự mất nhờ `ON DELETE CASCADE`).
 - `com.grocery.common.schedule` — bật `@Scheduled` cho mọi job (`grocery.scheduling.enabled`, tắt trong test).
 - `com.grocery.common.text` (`Texts`, `Slugs`), `common.order` (`OrderPlanner`), `common.security` (`SecretTokens`),
-  `common.web.PageResponse` — hàm pure
-  và kiểu dùng chung cho mọi tính năng.
+  `common.web.PageResponse` — hàm pure và kiểu dùng chung cho mọi tính năng.
 - Tính năng nghiệp vụ là package ngang hàng: `com.grocery.order`, …
 - Migration: `src/main/resources/db/migration/V<số>__<mo_ta_khong_dau>.sql`.
 - Thông điệp tiếng Việt: `src/main/resources/messages.properties`.
