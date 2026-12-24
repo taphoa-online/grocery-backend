@@ -38,6 +38,13 @@ class CategoryScopesTest {
 	}
 
 	@Test
+	void visibleIdsSkipHiddenCategoriesAndChildrenOfHiddenRoots() {
+		assertThat(CategoryScopes.visibleIds(ROWS)).containsExactlyInAnyOrder(1L, 11L);
+		assertThat(CategoryScopes.visibleIds(List.of(row(2, null, "gia-vi", false, 0)))).isEmpty();
+		assertThat(CategoryScopes.visibleIds(List.of())).isEmpty();
+	}
+
+	@Test
 	void adminScopeIncludesHidden() {
 		assertThat(CategoryScopes.adminIds(ROWS, 1L)).containsExactlyInAnyOrder(1L, 11L, 12L);
 		assertThat(CategoryScopes.adminIds(ROWS, 2L)).containsExactlyInAnyOrder(2L, 21L);
