@@ -129,12 +129,28 @@ Chi tiết request/response và mã lỗi: [`docs/api/categories.md`](docs/api/c
 
 Chi tiết request/response và mã lỗi: [`docs/api/products.md`](docs/api/products.md).
 
+## API giỏ hàng
+
+| Nhóm | Dùng bởi | Việc |
+|---|---|---|
+| `/api/cart`, `/api/cart/items` | máy chủ Next của `grocery-storefront` | Xem giỏ, thêm món, đặt số lượng, bỏ món. Không cần đăng nhập |
+
+Giỏ nhận ra bằng header `X-Cart-Token`; ai có mã là dùng được giỏ, nên mã chỉ nằm trong cookie HttpOnly do Next đặt. Giỏ hết hạn
+sau 30 ngày không sửa, app tự dọn mỗi giờ. Chi tiết: [`docs/api/cart.md`](docs/api/cart.md).
+
+Khi triển khai thật:
+
+- **Giới hạn số lần gọi theo IP ở reverse proxy trước storefront**, bắt buộc trước khi mở bán, để không ai tạo hàng triệu giỏ. Backend
+  không tự làm được vì chỉ thấy IP của máy chủ Next.
+- Reverse proxy của CMS chỉ chuyển `/api/admin/**` và `/api/images/**`, không mở `/api/cart`.
+- Reverse proxy không được ghi header `X-Cart-Token` vào log.
+
 ## Đăng nhập quản trị
 
 Mọi `/api/admin/**` cần access token (JWT, sống 5 phút) gửi qua `Authorization: Bearer`. Refresh token
 nằm trong cookie HttpOnly `admin_refresh`, xoay vòng mỗi lần gia hạn; phiên hết khi 30 phút không gia hạn
 hoặc sau 12 giờ. Sai mật khẩu 5 lần liên tiếp → khoá 15 phút. API công khai (`/api/categories`,
-`/api/products`, `/api/images`, `/actuator/health`) không cần đăng nhập; đường dẫn khác mặc định bị chặn.
+`/api/products`, `/api/images`, `/api/cart`, `/actuator/health`) không cần đăng nhập; đường dẫn khác mặc định bị chặn.
 
 | Endpoint | Việc |
 |---|---|
