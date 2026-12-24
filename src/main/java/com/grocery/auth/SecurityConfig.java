@@ -26,7 +26,7 @@ import java.util.Map;
  * <li>{@code GET /api/admin/auth/me}, {@code PUT /api/admin/auth/password}: access token hợp lệ;</li>
  * <li>{@code /api/admin/**}: access token có vai trò {@code ADMIN};</li>
  * <li>công khai: {@code GET /api/categories/**}, {@code GET /api/products/*}, {@code GET /api/images/*},
- * {@code /actuator/health/**}, {@code /error};</li>
+ * {@code GET /api/cart}, {@code POST /api/cart/items}, {@code /actuator/health/**}, {@code /error};</li>
  * <li>còn lại: access token hợp lệ.</li>
  * </ol>
  */
@@ -54,6 +54,9 @@ class SecurityConfig {
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")
 				.requestMatchers(HttpMethod.GET, "/api/categories", "/api/categories/**").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/products/*", "/api/images/*").permitAll()
+				// Giỏ hàng: ai cầm mã giỏ thì dùng được giỏ đó. Khai báo từng đường dẫn, không mở cả /api/cart/**.
+				.requestMatchers(HttpMethod.GET, "/api/cart").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/cart/items").permitAll()
 				.requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
 				.anyRequest().authenticated())
 			.oauth2ResourceServer(o -> o.bearerTokenResolver(bearerTokenResolver())

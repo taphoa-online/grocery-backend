@@ -39,6 +39,12 @@ class Cart {
 		this.updatedAt = now;
 	}
 
+	/** Mỗi lần sửa giỏ đều gia hạn. */
+	void extend(Instant expiresAt, Instant now) {
+		this.expiresAt = expiresAt;
+		this.updatedAt = now;
+	}
+
 	Long getId() {
 		return id;
 	}

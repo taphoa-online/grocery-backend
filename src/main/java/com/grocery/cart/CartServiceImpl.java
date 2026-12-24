@@ -1,0 +1,149 @@
+package com.grocery.cart;
+
+import com.grocery.cart.domain.AddPlan;
+import com.grocery.cart.domain.AddPlan.AlreadyAdded;
+import com.grocery.cart.domain.AddPlan.Rejected;
+import com.grocery.cart.domain.AddPlan.SetQuantity;
+import com.grocery.cart.domain.CartExpiry;
+import com.grocery.cart.domain.CartItemRow;
+import com.grocery.cart.domain.CartMapper;
+import com.grocery.cart.domain.CartRules;
+import com.grocery.cart.domain.CartToken;
+import com.grocery.cart.dto.AddCartItemRequest;
+import com.grocery.cart.dto.CartResponse;
+import com.grocery.common.error.BusinessException;
+import com.grocery.common.error.RuleViolation;
+import com.grocery.common.security.SecretTokens;
+import com.grocery.product.ProductErrorCode;
+import com.grocery.product.ProductService;
+import com.grocery.product.domain.SellableProduct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Nối dây cho giỏ hàng: khoá → đọc → gọi hàm pure → ghi, commit rồi mới đọc lại giỏ để trả về.
+ * <p>
+ * Thứ tự khoá luôn là: dòng giỏ → dòng sản phẩm → dòng món. Log chỉ có id giỏ, không bao giờ có mã giỏ.
+ */
+@Service
+class CartServiceImpl implements CartService {
+
+	private static final Logger log = LoggerFactory.getLogger(CartServiceImpl.class);
+
+	private final CartRepository carts;
+
+	private final CartItemRepository items;
+
+	private final ProductService products;
+
+	private final Clock clock;
+
+	private final TransactionTemplate tx;
+
+	private final TransactionTemplate readTx;
+
+	private final SecureRandom random = new SecureRandom();
+
+	CartServiceImpl(CartRepository carts, CartItemRepository items, ProductService products, Clock clock,
+			PlatformTransactionManager transactionManager) {
+		this.carts = carts;
+		this.items = items;
+		this.products = products;
+		this.clock = clock;
+		this.tx = new TransactionTemplate(transactionManager);
+		this.readTx = new TransactionTemplate(transactionManager);
+		this.readTx.setReadOnly(true);
+	}
+
+	@Override
+	public CartResponse get(Optional<CartToken> token) {
+		return token.map(this::read).orElseGet(CartMapper::empty);
+	}
+
+	@Override
+	public AddResult add(Optional<CartToken> token, AddCartItemRequest req) {
+		Optional<CartToken> newToken = tx.execute(s -> addItem(token, req));
+		return new AddResult(get(newToken.or(() -> token)), newToken);
+	}
+
+	/** Trả mã giỏ mới nếu phải tạo giỏ. */
+	private Optional<CartToken> addItem(Optional<CartToken> token, AddCartItemRequest req) {
+		Optional<Cart> existing = lockActive(token);
+		SellableProduct product = lockVisibleProduct(req.productSlug());
+		Optional<CartItem> current = existing.flatMap(c -> items.findByCartIdAndProductId(c.getId(), product.id()));
+		long itemCount = existing.map(c -> items.countByCartId(c.getId())).orElse(0L);
+
+		UUID addKey = UUID.fromString(req.idempotencyKey());
+		AddPlan plan = CartRules.planAdd(current.map(CartItem::toRow).orElse(null), addKey,
+				req.quantity().intValueExact(), itemCount, product.stock());
+		return switch (plan) {
+			case AlreadyAdded() -> Optional.empty();
+			case Rejected(RuleViolation violation) -> throw rejected(violation);
+			case SetQuantity(int quantity) -> {
+				Instant now = clock.instant();
+				Optional<CartToken> newToken = existing.isPresent() ? Optional.empty() : Optional.of(newToken());
+				Cart cart = existing.orElseGet(() -> create(newToken.orElseThrow(), now));
+				cart.extend(CartExpiry.next(now), now);
+				int before = current.map(i -> i.toRow().quantity()).orElse(0);
+				current.ifPresentOrElse(i -> i.add(quantity, product.price(), addKey, now),
+						() -> items.save(new CartItem(cart.getId(), product.id(), quantity, product.price(), addKey, now)));
+				log.info("cart.item.added cartId={} productId={} quantity={}->{}", cart.getId(), product.id(), before,
+						quantity);
+				yield newToken;
+			}
+		};
+	}
+
+	// ---------------------------------------------------------------- tiện ích nối dây
+
+	/** Giỏ còn hạn của mã này, đã khoá. Giờ lấy sau khi có khoá vì có thể đã phải chờ. */
+	private Optional<Cart> lockActive(Optional<CartToken> token) {
+		return token.flatMap(t -> carts.findForUpdate(t.hash())).filter(this::isActive);
+	}
+
+	private boolean isActive(Cart cart) {
+		return CartExpiry.isActive(cart.getExpiresAt(), clock.instant());
+	}
+
+	private SellableProduct lockVisibleProduct(String slug) {
+		return products.lockForCart(slug)
+			.filter(SellableProduct::visible)
+			.orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
+	}
+
+	private Cart create(CartToken token, Instant now) {
+		Cart cart = carts.save(new Cart(token.hash(), CartExpiry.next(now), now));
+		log.info("cart.created cartId={}", cart.getId());
+		return cart;
+	}
+
+	/** Luôn sinh mã mới, không bao giờ dùng mã lạ client gửi lên. */
+	private CartToken newToken() {
+		byte[] bytes = new byte[SecretTokens.BYTES];
+		random.nextBytes(bytes);
+		return CartToken.of(bytes);
+	}
+
+	private CartResponse read(CartToken token) {
+		return readTx.execute(s -> carts.findByTokenHash(token.hash()).filter(this::isActive).map(cart -> {
+			List<CartItemRow> rows = items.findByCartIdOrderById(cart.getId()).stream().map(CartItem::toRow).toList();
+			return CartMapper.toResponse(rows, products.cartProducts(rows.stream().map(CartItemRow::productId).toList()),
+					cart.getExpiresAt());
+		}).orElseGet(CartMapper::empty));
+	}
+
+	private static BusinessException rejected(RuleViolation violation) {
+		return new BusinessException(violation.code(), violation.params(), CartRules.fieldErrors(violation));
+	}
+
+}

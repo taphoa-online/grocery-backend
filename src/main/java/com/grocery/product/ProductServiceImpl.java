@@ -12,6 +12,7 @@ import com.grocery.product.domain.ProductMapper;
 import com.grocery.product.domain.ProductRow;
 import com.grocery.product.domain.ProductRules;
 import com.grocery.product.domain.ProductSearch;
+import com.grocery.product.domain.SellableProduct;
 import com.grocery.product.domain.Skus;
 import com.grocery.product.domain.StockRow;
 import com.grocery.product.dto.AdminProductListItem;
@@ -38,11 +39,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -222,6 +225,34 @@ public class ProductServiceImpl implements ProductService {
 		products.flush();
 		log.info("product.deleted id={} sku={} slug={}", id, current.toRow().sku(), current.toRow().slug());
 		return files;
+	}
+
+	// ---------------------------------------------------------------- cho tính năng khác
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	@Override
+	public Optional<SellableProduct> lockForCart(String slug) {
+		Long id = products.lockForReference(slug);
+		return id == null ? Optional.empty() : Optional.ofNullable(cartProducts(List.of(id)).get(id));
+	}
+
+	@Transactional(readOnly = true)
+	@Override
+	public Map<Long, SellableProduct> cartProducts(Collection<Long> ids) {
+		if (ids.isEmpty()) {
+			return Map.of();
+		}
+		List<Product> found = products.findAllById(ids);
+		Map<Long, StockRow> stocks = stocksOf(found);
+		Map<Long, List<ImageRow>> images = imagesOf(found);
+		Set<Long> visibleCategories = categories.visibleIds();
+		return found.stream()
+			.map(Product::toRow)
+			// Vừa bị xoá giữa hai truy vấn: coi như không còn.
+			.filter(p -> stocks.containsKey(p.id()))
+			.map(p -> ProductMapper.toSellable(p, stocks.get(p.id()), images.getOrDefault(p.id(), List.of()),
+					visibleCategories))
+			.collect(Collectors.toMap(SellableProduct::id, Function.identity()));
 	}
 
 	// ---------------------------------------------------------------- tiện ích nối dây
