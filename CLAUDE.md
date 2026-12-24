@@ -113,3 +113,8 @@ Phần 3 của `~/.claude/feature-checklist.md`. Mỗi khi review ra lỗi hoặ
 - S3 trả 404 cho `PUT` tệp lớn vào bucket chưa có mà **không kèm mã lỗi** → SDK ném `S3Exception` chung, không phải
   `NoSuchBucketException`. Kiểm bucket trước khi ghi, đừng bắt lỗi rồi thử lại.
 - Class dùng `@ConfigurationProperties` phải được bật bằng `@EnableConfigurationProperties` (dự án không quét tự động).
+- Ghi giỏ hàng: thứ tự khoá `cart` (`CartRepository.findForUpdate`) → sản phẩm (`ProductService.lockForCart`, `FOR KEY SHARE`) →
+  `cart_item`. Không khoá sản phẩm trước thì thêm món đúng lúc sản phẩm bị xoá sẽ thành lỗi 500.
+- Xoá nhiều giỏ: mỗi giỏ một transaction. Gộp lại sẽ khoá chéo với việc xoá sản phẩm ở CMS.
+- Không log mã giỏ hay header `X-Cart-Token`; log chỉ có `cartId`. Trong code dùng `CartToken` (`toString` đã che).
+- Chuỗi client gửi trong body mà đem đi truy vấn phải có `@Pattern`: ký tự `\u0000` lọt tới PostgreSQL là lỗi 500.

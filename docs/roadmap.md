@@ -21,13 +21,13 @@ Bảng dữ liệu dự kiến của từng tính năng nằm ở [`docs/erd.md`
 | 6 | backend | 004 Sản phẩm: thông tin, giá, tồn kho, ảnh (`docs/api/products.md`) |
 | 7 | cms | Quản lý sản phẩm |
 | 8 | storefront | Trang chủ, trang danh mục, trang chi tiết sản phẩm |
+| 9 | backend | 005 Giỏ hàng của khách vãng lai (`docs/api/cart.md`) |
 
 ## Tiếp theo
 
 | Bước | Repo | Tính năng | Ghi chú |
 |---|---|---|---|
-| 9 | backend | **005 Giỏ hàng** | Đang làm. Chỉ giỏ của khách vãng lai; giao diện ở bước 11 |
-| 10 | backend | 006 Đặt hàng và thanh toán (COD + chuyển khoản thủ công) | Khách vãng lai đặt được (quyết định D1 trong `erd.md`) |
+| 10 | backend | **006 Đặt hàng và thanh toán (COD + chuyển khoản thủ công)** | Làm tiếp theo. Kiểm lại giá và trừ tồn trong transaction, giỏ không giữ hàng. Khách vãng lai đặt được (quyết định D1 trong `erd.md`) |
 | 11 | storefront | Giỏ hàng, đặt hàng | |
 | 12 | cms | Quản lý đơn hàng, xác nhận thanh toán | |
 | 13 | backend | 007 Tài khoản khách hàng, sổ địa chỉ | |
@@ -36,4 +36,5 @@ Bảng dữ liệu dự kiến của từng tính năng nằm ở [`docs/erd.md`
 ## Để sau
 
 Chưa xếp thứ tự, chỉ ghi để không quên: khuyến mãi (D6 trong `erd.md`), cổng thanh toán VNPay/MoMo,
-nhiều kho, tìm kiếm sản phẩm, triển khai lên máy chủ thật (nhớ lịch sao lưu database **và** kho ảnh).
+nhiều kho, tìm kiếm sản phẩm, triển khai lên máy chủ thật (nhớ lịch sao lưu database **và** kho ảnh, giới hạn số lần gọi theo IP trước
+storefront).
