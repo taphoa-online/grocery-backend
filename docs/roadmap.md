@@ -20,13 +20,13 @@ Bảng dữ liệu dự kiến của từng tính năng nằm ở [`docs/erd.md`
 | 5 | cms | Đăng nhập, đăng xuất, đổi mật khẩu quản trị |
 | 6 | backend | 004 Sản phẩm: thông tin, giá, tồn kho, ảnh (`docs/api/products.md`) |
 | 7 | cms | Quản lý sản phẩm |
+| 8 | storefront | Trang chủ, trang danh mục, trang chi tiết sản phẩm |
 
 ## Tiếp theo
 
 | Bước | Repo | Tính năng | Ghi chú |
 |---|---|---|---|
-| 8 | storefront | **Trang chủ, trang danh mục, trang chi tiết sản phẩm** | Làm tiếp theo. Chỉ cần API công khai của 002 + 004 |
-| 9 | backend | 005 Giỏ hàng | |
+| 9 | backend | **005 Giỏ hàng** | Đang làm. Chỉ giỏ của khách vãng lai; giao diện ở bước 11 |
 | 10 | backend | 006 Đặt hàng và thanh toán (COD + chuyển khoản thủ công) | Khách vãng lai đặt được (quyết định D1 trong `erd.md`) |
 | 11 | storefront | Giỏ hàng, đặt hàng | |
 | 12 | cms | Quản lý đơn hàng, xác nhận thanh toán | |
