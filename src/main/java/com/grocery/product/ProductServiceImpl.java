@@ -14,6 +14,7 @@ import com.grocery.product.domain.ProductRules;
 import com.grocery.product.domain.ProductSearch;
 import com.grocery.product.domain.SellableProduct;
 import com.grocery.product.domain.Skus;
+import com.grocery.product.domain.StockMoves;
 import com.grocery.product.domain.StockRow;
 import com.grocery.product.dto.AdminProductListItem;
 import com.grocery.product.dto.AdminProductResponse;
@@ -46,12 +47,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
  * Nối dây cho sản phẩm: khoá → đọc → gọi hàm pure → ghi (constitution I).
  * <p>
- * Thứ tự khoá luôn là: khoá ghi sản phẩm → dòng danh mục. Giữ đúng thứ tự này để không khoá chéo.
+ * Thứ tự khoá luôn là: khoá ghi sản phẩm → dòng danh mục → dòng sản phẩm → dòng tồn kho, nhiều dòng thì id tăng dần. Giữ đúng thứ tự này để không khoá chéo.
  */
 @Service
 @Transactional
@@ -259,6 +261,50 @@ public class ProductServiceImpl implements ProductService {
 			.map(p -> ProductMapper.toSellable(p, stocks.get(p.id()), images.getOrDefault(p.id(), List.of()),
 					visibleCategories))
 			.collect(Collectors.toMap(SellableProduct::id, Function.identity()));
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	@Override
+	public Map<Long, SellableProduct> lockForOrder(Collection<Long> ids) {
+		if (ids.isEmpty()) {
+			return Map.of();
+		}
+		products.lockAllForReference(ids);
+		inventories.lockAll(ids);
+		return cartProducts(ids);
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	@Override
+	public void takeStock(Map<Long, Integer> quantities) {
+		moveStock("product.stock.taken", quantities, stocks -> StockMoves.take(stocks, quantities)
+			.orElseThrow(() -> new IllegalStateException("Trừ tồn khi chưa kiểm đủ hàng: " + quantities)));
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	@Override
+	public void giveBackStock(Map<Long, Integer> quantities) {
+		moveStock("product.stock.returned", quantities, stocks -> StockMoves.giveBack(stocks, quantities));
+	}
+
+	/** Khoá các dòng tồn theo id tăng dần → đọc → tính → ghi; {@code version} tăng nên form sửa tồn đang mở sẽ báo tải lại. */
+	private void moveStock(String event, Map<Long, Integer> quantities,
+			UnaryOperator<Map<Long, Integer>> calculation) {
+		if (quantities.isEmpty()) {
+			return;
+		}
+		inventories.lockAll(quantities.keySet());
+		List<Inventory> rows = inventories.findAllById(quantities.keySet());
+		Map<Long, Integer> before = rows.stream()
+			.collect(Collectors.toMap(Inventory::getProductId, i -> i.toRow().quantity()));
+		Map<Long, Integer> after = calculation.apply(before);
+		Instant now = Instant.now(clock);
+		rows.forEach(i -> {
+			i.setQuantity(after.get(i.getProductId()), now);
+			log.info("{} id={} quantity={}->{} requested={}", event, i.getProductId(), before.get(i.getProductId()),
+					after.get(i.getProductId()), quantities.get(i.getProductId()));
+		});
+		inventories.saveAllAndFlush(rows);
 	}
 
 	// ---------------------------------------------------------------- tiện ích nối dây

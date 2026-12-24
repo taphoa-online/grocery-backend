@@ -45,7 +45,7 @@ public final class ProductMapper {
 	/** @param visibleCategoryIds mọi danh mục khách thấy được */
 	public static SellableProduct toSellable(ProductRow p, StockRow stock, List<ImageRow> images,
 			Set<Long> visibleCategoryIds) {
-		return new SellableProduct(p.id(), p.slug(), p.name(), p.unit(), coverUrl(images), p.price(),
+		return new SellableProduct(p.id(), p.slug(), p.name(), p.sku(), p.unit(), coverUrl(images), p.price(),
 				p.visible() && visibleCategoryIds.contains(p.categoryId()), stock.quantity());
 	}
 

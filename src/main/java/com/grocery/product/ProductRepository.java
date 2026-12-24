@@ -41,6 +41,10 @@ interface ProductRepository extends JpaRepository<Product, Long> {
 	@Query(value = "select id from product where slug = :slug for key share", nativeQuery = true)
 	Long lockForReference(@Param("slug") String slug);
 
+	/** Như {@link #lockForReference} cho nhiều sản phẩm, theo id tăng dần để hai đơn không khoá chéo nhau. */
+	@Query(value = "select id from product where id in (:ids) order by id for key share", nativeQuery = true)
+	List<Long> lockAllForReference(@Param("ids") Collection<Long> ids);
+
 	@Query(value = "select nextval('product_sku_seq')", nativeQuery = true)
 	long nextSkuNumber();
 

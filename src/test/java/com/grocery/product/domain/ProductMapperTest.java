@@ -138,11 +138,11 @@ class ProductMapperTest {
 	@Test
 	void sellableNeedsBothProductAndCategoryVisible() {
 		assertThat(ProductMapper.toSellable(COCA, stock(5), IMAGES, Set.of(7L))).isEqualTo(new SellableProduct(12,
-				"coca-cola-lon", "Coca-Cola lon", "lon", "/api/images/b.png", 10_000, true, 5));
+				"coca-cola-lon", "Coca-Cola lon", "SP000012", "lon", "/api/images/b.png", 10_000, true, 5));
 		assertThat(ProductMapper.toSellable(COCA, stock(5), IMAGES, Set.of(1L)).visible()).as("danh mục ẩn").isFalse();
 		assertThat(ProductMapper.toSellable(COCA, stock(5), IMAGES, Set.of()).visible()).isFalse();
 		assertThat(ProductMapper.toSellable(MINIMAL, stock(0), List.of(), Set.of(7L)))
-			.isEqualTo(new SellableProduct(13, "muoi", "Muối", "gói", null, 1, false, 0));
+			.isEqualTo(new SellableProduct(13, "muoi", "Muối", "SP000013", "gói", null, 1, false, 0));
 	}
 
 	/** Thêm trường mới vào DTO công khai phải là quyết định có chủ đích (FR-024). */
