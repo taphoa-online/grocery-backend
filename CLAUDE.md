@@ -104,6 +104,8 @@ Phần 3 của `~/.claude/feature-checklist.md`. Mỗi khi review ra lỗi hoặ
   thì `10000.5` bị cắt lặng lẽ thành `10000`.
 - Không gọi `ImageStore` trong transaction. Thêm ảnh: ghi kho → ghi bảng; gỡ: xoá bảng, commit → xoá kho. Hỏng giữa chừng
   chỉ để lại tệp thừa cho `ImageCleanupJob`.
+- Mọi đường ghi ảnh vào kho phải qua `ImageMetadata.strip` (ảnh xem công khai, tệp gốc có thể kèm vị trí chụp). Bộ lọc
+  giữ theo danh sách cho phép; thêm khối mới vào danh sách thì phải chắc khối đó không chứa thông tin riêng tư.
 - IT cần ảnh thật: thêm `ImageStoreContainerConfig` vào `@Import`. Không thêm thì kho ảnh "đang hỏng" (cấu hình test trỏ vào
   cổng không ai nghe).
 - S3 trả 404 cho `PUT` tệp lớn vào bucket chưa có mà **không kèm mã lỗi** → SDK ném `S3Exception` chung, không phải
