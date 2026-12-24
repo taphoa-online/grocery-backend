@@ -1,4 +1,4 @@
-package com.grocery.auth.domain;
+package com.grocery.common.security;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;

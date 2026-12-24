@@ -2,7 +2,7 @@ package com.grocery.auth;
 
 import com.grocery.auth.domain.AccessTokenClaims;
 import com.grocery.auth.domain.AdminRole;
-import com.grocery.auth.domain.SecretTokens;
+import com.grocery.common.security.SecretTokens;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
