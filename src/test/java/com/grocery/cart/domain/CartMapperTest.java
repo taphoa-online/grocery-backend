@@ -24,8 +24,8 @@ class CartMapperTest {
 	}
 
 	private static SellableProduct product(long id, long price, boolean visible, int stock) {
-		return new SellableProduct(id, "sp-" + id, "Sản phẩm " + id, "lon", "/api/images/" + id + ".jpg", price, visible,
-				stock);
+		return new SellableProduct(id, "sp-" + id, "Sản phẩm " + id, "SP" + id, "lon", "/api/images/" + id + ".jpg", price,
+				visible, stock);
 	}
 
 	private static CartResponse map(List<CartItemRow> rows, SellableProduct... products) {
@@ -104,7 +104,7 @@ class CartMapperTest {
 
 	@Test
 	void missingImageStaysNull() {
-		SellableProduct noImage = new SellableProduct(1, "muoi", "Muối", "gói", null, 5_000, true, 1);
+		SellableProduct noImage = new SellableProduct(1, "muoi", "Muối", "SP1", "gói", null, 5_000, true, 1);
 
 		assertThat(map(List.of(row(1, 1, 5_000)), noImage).items().getFirst().imageUrl()).isNull();
 	}

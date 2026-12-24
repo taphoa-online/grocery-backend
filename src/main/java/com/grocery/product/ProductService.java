@@ -57,4 +57,22 @@ public interface ProductService {
 	/** Tình trạng hiện tại của nhiều sản phẩm theo id; sản phẩm không còn tồn tại thì không có trong kết quả. */
 	Map<Long, SellableProduct> cartProducts(Collection<Long> ids);
 
+	// ---------------------------------------------------------------- cho đơn hàng (gọi trong transaction có sẵn)
+
+	/**
+	 * Khoá sản phẩm và số tồn tới hết transaction rồi trả tình trạng mới nhất: từ lúc này không ai lấy mất hàng. Sản phẩm
+	 * không còn tồn tại thì không có trong kết quả.
+	 */
+	Map<Long, SellableProduct> lockForOrder(Collection<Long> ids);
+
+	/**
+	 * Trừ tồn. Phải gọi {@link #lockForOrder} và kiểm đủ hàng trước; vẫn thiếu là lỗi lập trình.
+	 *
+	 * @param quantities số lượng theo id sản phẩm
+	 */
+	void takeStock(Map<Long, Integer> quantities);
+
+	/** Hoàn tồn khi huỷ đơn, kể cả sản phẩm đang ẩn. */
+	void giveBackStock(Map<Long, Integer> quantities);
+
 }
