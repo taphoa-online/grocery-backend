@@ -130,12 +130,32 @@ class ProductImageIT {
 		assertThat(customer.download(webp).headers().firstValue("Content-Type")).contains("image/webp");
 	}
 
+	@Test
+	void privateMetadataIsRemovedBeforeStoring() {
+		List<byte[]> uploads = List.of(PrivateImages.jpeg(6), PrivateImages.png(6),
+				PrivateImages.webp(PrivateImages.WEBP_ALPHA, 6));
+
+		for (byte[] original : uploads) {
+			Response r = upload(coca, original).assertStatus(201);
+			byte[] served = customer.download(r.json().get("url").asString()).body();
+
+			assertThat(PrivateImages.latin1(original)).contains(PrivateImages.SECRET);
+			assertThat(PrivateImages.latin1(served)).doesNotContain(PrivateImages.SECRET)
+				.as("hướng xoay 6 còn nguyên")
+				.contains("\u0001\u0012\0\3\0\0\0\1\0\6");
+			assertThat(jdbc.queryForObject("select size_bytes from product_image where id = ?", Integer.class,
+					r.json().get("id").asLong()))
+				.isEqualTo(served.length);
+		}
+	}
+
 	@ParameterizedTest
-	@ValueSource(strings = { "gia-mao.jpg", "<svg onload=alert(1)>", "GIF89a", "" })
+	@ValueSource(strings = { "gia-mao.jpg", "<svg onload=alert(1)>", "GIF89a", "",
+			"\u0089PNG\r\n\u001A\n", "\u00FF\u00D8\u00FF", "RIFF....WEBP" })
 	void fakeImagesAreRejected(String content) {
 		long existing = add(TestImages.JPEG);
 
-		upload(coca, content.getBytes(StandardCharsets.UTF_8)).assertProblem(422, "PRODUCT_IMAGE_INVALID");
+		upload(coca, content.getBytes(StandardCharsets.ISO_8859_1)).assertProblem(422, "PRODUCT_IMAGE_INVALID");
 		assertThat(imageIds()).containsExactly(existing);
 		assertThat(store.list()).hasSize(1);
 	}
