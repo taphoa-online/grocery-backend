@@ -43,7 +43,7 @@ public interface ProductService {
 	/** Đặt số tồn mới; không đổi {@code version} hay thông tin của sản phẩm (FR-017). */
 	AdminProductResponse updateStock(long id, UpdateStockRequest req);
 
-	/** Xoá hẳn cùng tồn kho, kể cả còn hàng (FR-019). */
+	/** Xoá hẳn cùng tồn kho, kể cả còn hàng (FR-019). Đã có trong đơn hàng thì bị chặn. */
 	void delete(long id);
 
 	// ---------------------------------------------------------------- cho tính năng khác (giỏ hàng)

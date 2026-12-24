@@ -73,16 +73,20 @@ public class ProductServiceImpl implements ProductService {
 
 	private final ProductImageService images;
 
+	private final ProductUsage usage;
+
 	private final Clock clock;
 
 	private final TransactionTemplate tx;
 
 	ProductServiceImpl(ProductRepository products, InventoryRepository inventories, CategoryService categories,
-			ProductImageService images, Clock clock, PlatformTransactionManager transactionManager) {
+			ProductImageService images, ProductUsage usage, Clock clock,
+			PlatformTransactionManager transactionManager) {
 		this.products = products;
 		this.inventories = inventories;
 		this.categories = categories;
 		this.images = images;
+		this.usage = usage;
 		this.clock = clock;
 		this.tx = new TransactionTemplate(transactionManager);
 	}
@@ -221,6 +225,8 @@ public class ProductServiceImpl implements ProductService {
 
 		Product current = find(id);
 		List<String> files = images.lockFilesOf(id);
+		// Kiểm sau khi đã khoá sản phẩm: đơn đang đặt dở phải ghi xong thì mới tới đây.
+		throwIf(ProductRules.checkDeletable(usage.isOrdered(id)));
 		products.delete(current);
 		products.flush();
 		log.info("product.deleted id={} sku={} slug={}", id, current.toRow().sku(), current.toRow().slug());
