@@ -76,6 +76,46 @@ class CartServiceImpl implements CartService {
 		return new AddResult(get(newToken.or(() -> token)), newToken);
 	}
 
+	@Override
+	public CartResponse setQuantity(Optional<CartToken> token, String productSlug, int quantity) {
+		tx.executeWithoutResult(s -> {
+			Cart cart = lockActive(token).orElseThrow(CartServiceImpl::itemNotFound);
+			SellableProduct product = products.lockForCart(productSlug).orElseThrow(CartServiceImpl::itemNotFound);
+			CartItem item = items.findByCartIdAndProductId(cart.getId(), product.id())
+				.orElseThrow(CartServiceImpl::itemNotFound);
+			if (!product.visible()) {
+				throw productNotFound();
+			}
+			CartRules.checkQuantity(quantity, product.stock()).ifPresent(violation -> {
+				throw rejected(violation);
+			});
+			Instant now = clock.instant();
+			int before = item.toRow().quantity();
+			item.setQuantity(quantity, product.price(), now);
+			cart.extend(CartExpiry.next(now), now);
+			log.info("cart.item.updated cartId={} productId={} quantity={}->{}", cart.getId(), product.id(), before,
+					quantity);
+		});
+		return get(token);
+	}
+
+	@Override
+	public CartResponse remove(Optional<CartToken> token, String productSlug) {
+		tx.executeWithoutResult(s -> lockActive(token).ifPresent(cart -> {
+			// Sản phẩm đã bị xoá hẳn thì món cũng đã mất theo.
+			products.lockForCart(productSlug)
+				.flatMap(p -> items.findByCartIdAndProductId(cart.getId(), p.id()))
+				.ifPresent(item -> {
+					items.delete(item);
+					log.info("cart.item.removed cartId={} productId={} quantity={}->0", cart.getId(),
+							item.toRow().productId(), item.toRow().quantity());
+				});
+			Instant now = clock.instant();
+			cart.extend(CartExpiry.next(now), now);
+		}));
+		return get(token);
+	}
+
 	/** Trả mã giỏ mới nếu phải tạo giỏ. */
 	private Optional<CartToken> addItem(Optional<CartToken> token, AddCartItemRequest req) {
 		Optional<Cart> existing = lockActive(token);
@@ -118,7 +158,7 @@ class CartServiceImpl implements CartService {
 	private SellableProduct lockVisibleProduct(String slug) {
 		return products.lockForCart(slug)
 			.filter(SellableProduct::visible)
-			.orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
+			.orElseThrow(CartServiceImpl::productNotFound);
 	}
 
 	private Cart create(CartToken token, Instant now) {
@@ -140,6 +180,14 @@ class CartServiceImpl implements CartService {
 			return CartMapper.toResponse(rows, products.cartProducts(rows.stream().map(CartItemRow::productId).toList()),
 					cart.getExpiresAt());
 		}).orElseGet(CartMapper::empty));
+	}
+
+	private static BusinessException productNotFound() {
+		return new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND);
+	}
+
+	private static BusinessException itemNotFound() {
+		return new BusinessException(CartErrorCode.CART_ITEM_NOT_FOUND);
 	}
 
 	private static BusinessException rejected(RuleViolation violation) {

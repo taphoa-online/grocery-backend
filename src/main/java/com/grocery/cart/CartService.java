@@ -21,6 +21,12 @@ public interface CartService {
 	 */
 	AddResult add(Optional<CartToken> token, AddCartItemRequest req);
 
+	/** Đặt số lượng mới. Thứ tự kiểm tra theo hợp đồng: có trong giỏ → sản phẩm đang hiện → tồn kho. */
+	CartResponse setQuantity(Optional<CartToken> token, String productSlug, int quantity);
+
+	/** Bỏ món; món không có trong giỏ thì thôi, không phải lỗi. */
+	CartResponse remove(Optional<CartToken> token, String productSlug);
+
 	/** @param newToken mã giỏ vừa tạo; rỗng khi dùng giỏ đã có */
 	record AddResult(CartResponse cart, Optional<CartToken> newToken) {
 	}
