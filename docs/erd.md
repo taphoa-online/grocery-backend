@@ -18,7 +18,7 @@ erDiagram
     product     ||--o{ product_image : "có"
     product     ||--|| inventory   : "tồn kho (1 kho)"
     customer    ||--o{ address     : "sổ địa chỉ"
-    customer    ||--o| cart        : "giỏ hàng"
+    customer    |o--o| cart        : "giỏ hàng (chưa đăng nhập thì chưa thuộc ai)"
     cart        ||--o{ cart_item   : "gồm"
     product     ||--o{ cart_item   : "nằm trong"
     customer    |o--o{ orders      : "đặt (có thể là khách vãng lai)"
@@ -38,7 +38,7 @@ Cách đọc ký hiệu: `||` đúng một, `|o` không hoặc một, `o{` khôn
 | `admin_account`, `admin_auth_session`, `admin_refresh_token`, `admin_login_attempt` | Tài khoản quản trị (vai trò là một cột), phiên đăng nhập, refresh token, bộ đếm đăng nhập sai | ✅ Đã có (tính năng 003, `V3`) |
 | `product`, `inventory` | Sản phẩm, tồn kho | ✅ Đã có (tính năng 004, `V4`) |
 | `product_image` | Ảnh sản phẩm (tệp nằm ở kho ảnh) | ✅ Đã có (tính năng 004, `V5`) |
-| `cart`, `cart_item` | Giỏ hàng | Dự kiến 005 |
+| `cart`, `cart_item` | Giỏ hàng của khách vãng lai | ✅ Đã có (tính năng 005, `V6`) |
 | `orders`, `order_item`, `payment`, `order_status_history` | Đặt hàng, thanh toán | Dự kiến 006 |
 | `customer`, `address` | Tài khoản khách, sổ địa chỉ | Dự kiến 007 |
 
@@ -63,7 +63,7 @@ Quy ước chung cho mọi bảng:
 - Bảng có chỉnh sửa đồng thời từ quản trị có cột `version` (optimistic lock).
 - Khoá ngoại mặc định `ON DELETE RESTRICT` (không xoá dây chuyền ngầm). Ngoại lệ có chủ đích: phiên và
   refresh token của 003, tồn kho của 004 `ON DELETE CASCADE` theo cha (dữ liệu phụ, không có giá trị khi cha
-  đã xoá).
+  đã xoá); món trong giỏ của 005 xoá theo cả giỏ lẫn sản phẩm (giỏ của khách không được chặn việc xoá sản phẩm).
 - Chỉ đổi schema bằng migration mới; migration đã merge không sửa.
 
 ## 3. Chi tiết các bảng đã có
@@ -207,3 +207,34 @@ erDiagram
 - Nội dung ảnh nằm ở kho tương thích S3, bảng chỉ giữ tên tệp. Ghi kho trước rồi mới ghi bảng, xoá bảng trước rồi mới
   xoá kho: hỏng giữa chừng chỉ để lại tệp thừa, không bao giờ có dòng trỏ tới tệp không tồn tại.
 - Ảnh đại diện là `sort_order` nhỏ nhất, hoà thì `id` nhỏ nhất. Gỡ ảnh không đánh số lại.
+
+### `cart`, `cart_item` — `V6__tao_bang_gio_hang.sql` (tính năng 005)
+
+```mermaid
+erDiagram
+    cart ||--o{ cart_item : "cart_id (CASCADE)"
+    product ||--o{ cart_item : "product_id (CASCADE)"
+    cart {
+        BIGINT id PK
+        CHAR token_hash UK "SHA-256 hex của mã giỏ"
+        TIMESTAMPTZ expires_at "tính lại mỗi lần sửa giỏ"
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+    cart_item {
+        BIGINT id PK "cũng là thứ tự hiện"
+        BIGINT cart_id FK
+        BIGINT product_id FK
+        INTEGER quantity ">= 1"
+        BIGINT price_when_added "VND, chỉ để báo giá đổi"
+        UUID last_add_key "NULL được, chống cộng hai lần"
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+```
+
+- Ràng buộc: `UNIQUE(token_hash)`, `UNIQUE(cart_id, product_id)`, `CHECK` định dạng `token_hash`, `expires_at > created_at`,
+  số lượng 1 – 1.000.000 và giá 1 – 1.000.000.000. Giới hạn nghiệp vụ (99 mỗi món, 50 món) kiểm ở ứng dụng.
+- Index `(expires_at)` để dọn giỏ quá hạn, `(product_id)` để xoá sản phẩm không phải quét cả bảng.
+- Giỏ chỉ giữ "sản phẩm nào, bao nhiêu". Tên, giá, còn hàng luôn đọc từ `product` / `inventory`; không trừ hay giữ tồn.
+- Gắn vào tài khoản (007): migration mới thêm `customer_id`, cho `token_hash` được `NULL`; không sửa `V6`.
