@@ -43,7 +43,7 @@ Cookie phía Next: `HttpOnly; Secure; SameSite=Lax; Path=/`, không có `Domain`
 - `previousPrice`: giá lúc khách thêm hoặc sửa món gần nhất, chỉ có khi khác `price`, ngược lại `null`.
 - `totalQuantity`: tổng `quantity` của **mọi** món, kể cả món chưa mua được. `itemCount` là số món (số dòng).
 - `subtotal`: tổng `lineTotal` của các món `AVAILABLE`. Chưa gồm phí giao.
-- `readyToCheckout`: giỏ có món và mọi món đều `AVAILABLE`. Chỉ để hiển thị; 006 sẽ kiểm lại khi đặt hàng.
+- `readyToCheckout`: giỏ có món và mọi món đều `AVAILABLE`. Chỉ để hiển thị; [đặt hàng](orders.md) kiểm lại.
 - Giỏ rỗng hoặc không có giỏ: `items: []`, các số bằng 0, `readyToCheckout: false`; không có giỏ thì `expiresAt: null`.
 
 | `status` | Khi nào | `price` | `lineTotal` |

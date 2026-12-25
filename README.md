@@ -60,6 +60,9 @@ App chạy ở http://localhost:8080 — kiểm tra: `curl http://localhost:8080
 | `JWT_SECRET` | *(bắt buộc, không có mặc định)* | Khoá ký access token: base64 của ≥ 32 byte ngẫu nhiên. Thiếu / ngắn → app **không khởi động** |
 | `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_NAME`, `ADMIN_BOOTSTRAP_PASSWORD` | *(trống)* | Tài khoản quản trị đầu tiên, chỉ tạo khi database chưa có tài khoản nào. Thiếu thì bỏ qua (log WARN), app vẫn chạy |
 | `AUTH_COOKIE_SECURE` | `true` | Cookie refresh token chỉ gửi qua https. Local chạy http đặt `false` |
+| `ORDER_SHIPPING_FEE` | `20000` | Phí giao một mức (VND). Để trống hoặc âm → app **không khởi động** |
+| `ORDER_FREE_SHIPPING_FROM` | `300000` | Tiền hàng từ mức này thì miễn phí giao. Để trống = không miễn phí |
+| `ORDER_BANK_BIN`, `ORDER_BANK_NAME`, `ORDER_BANK_ACCOUNT_NUMBER`, `ORDER_BANK_ACCOUNT_HOLDER` | *(trống)* | Tài khoản nhận chuyển khoản, viết không dấu; BIN là mã ngân hàng 6 số. Thiếu hoặc sai → khách chỉ thấy COD (log WARN nếu điền dở) |
 
 Thứ tự ưu tiên: **biến môi trường** > file **`.env`** > giá trị mặc định trong `application.yaml`.
 
