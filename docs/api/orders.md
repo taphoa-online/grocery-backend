@@ -1,9 +1,9 @@
 # API đặt hàng
 
-Hợp đồng API của đơn hàng (006), phần cho khách, dùng bởi `grocery-storefront`. Không cần đăng nhập. JSON UTF-8, thời gian
-ISO-8601 UTC, tiền là số nguyên VND. Mọi lỗi theo [định dạng lỗi chung](categories.md#định-dạng-lỗi-chung), mọi response có
+Hợp đồng API của đơn hàng (006). Phần khách dùng bởi `grocery-storefront`, không cần đăng nhập; [phần quản trị](#quản-trị) dùng
+bởi `grocery-cms`, cần access token vai trò `ADMIN`. JSON UTF-8, thời gian ISO-8601 UTC, tiền là số nguyên VND. Mọi lỗi theo [định dạng lỗi chung](categories.md#định-dạng-lỗi-chung), mọi response có
 `Cache-Control: no-store`. Mã giỏ và header `X-Cart-Token`: [cart.md](cart.md#mã-giỏ). Sơ đồ dữ liệu và trạng thái đơn:
-[docs/erd.md](../erd.md). Phần quản trị sẽ được bổ sung sau.
+[docs/erd.md](../erd.md).
 
 ## Luồng
 
@@ -101,6 +101,69 @@ Sai mã hoặc sai số điện thoại đều là `404 ORDER_NOT_FOUND`.
 Chỉ huỷ được khi `canCancel: true`. Huỷ lại đơn đã huỷ vẫn `200`.
 Lỗi: `400` → `404 ORDER_NOT_FOUND` → `409 ORDER_CANNOT_CANCEL` (cửa hàng đã xử lý đơn).
 
+## Quản trị
+
+### `GET /api/admin/orders` → `200` trang kết quả
+
+| Tham số | Quy tắc |
+|---|---|
+| `page`, `size` | Mặc định `1`, `20`; `size` tối đa 100 |
+| `status`, `paymentStatus` | Một giá trị, như trong `Order` |
+| `q` | ≤ 100 ký tự. Tìm một phần mã đơn, số điện thoại (gõ `+84`, dấu cách, chấm đều được) hoặc tên không dấu |
+| `from`, `to` | `YYYY-MM-DD` theo **giờ Việt Nam**, gồm cả hai đầu |
+
+```json
+{ "items": [ { "id": 12, "code": "DH7K2M9QXW", "status": "PENDING", "paymentMethod": "BANK_TRANSFER", "paymentStatus": "PENDING",
+               "needsRefund": false, "recipientName": "…", "phone": "0901234567", "grandTotal": 260000,
+               "paymentDueAt": "2026-12-26T08:00:00Z", "createdAt": "2026-12-25T08:00:00Z" } ],
+  "page": 1, "size": 20, "totalItems": 1, "totalPages": 1 }
+```
+
+- Mới nhất trước. `paymentDueAt` là `null` với COD.
+- Đơn cần hoàn tiền: `?status=CANCELLED&paymentStatus=SUCCEEDED`. Số đơn mới: `?status=PENDING&size=1`, đọc `totalItems`.
+
+### `GET /api/admin/orders/{id}` → `200 AdminOrder`
+
+```json
+{
+  "id": 12, "code": "DH7K2M9QXW", "status": "CONFIRMED", "needsRefund": false, "allowedActions": ["SHIP", "CANCEL"],
+  "recipientName": "…", "phone": "0901234567", "addressLine": "…", "ward": "…", "province": "…", "note": null,
+  "items": [ { "productId": 3, "name": "…", "sku": "SP000003", "unit": "lon", "imageUrl": null,
+               "unitPrice": 12000, "quantity": 2, "lineTotal": 24000 } ],
+  "subtotal": 240000, "discountTotal": 0, "shippingFee": 20000, "grandTotal": 260000,
+  "payment": { "method": "BANK_TRANSFER", "status": "SUCCEEDED", "amount": 260000, "reference": "FT24…",
+               "dueAt": "…Z", "paidAt": "…Z", "refundedAt": null },
+  "history": [ { "event": "PAYMENT_RECEIVED", "fromStatus": "PENDING", "toStatus": "CONFIRMED", "paymentStatus": "SUCCEEDED",
+                 "actor": "ADMIN", "adminName": "…", "reason": "FT24…", "at": "…Z" } ],
+  "version": 1, "createdAt": "…Z", "updatedAt": "…Z"
+}
+```
+
+- `actor`: `CUSTOMER`, `ADMIN`, `SYSTEM` (tự huỷ khi quá hạn). `adminName` chỉ có với `ADMIN`.
+- **`allowedActions`** là những gì làm được lúc này. CMS hiện nút theo danh sách này, không tự suy từ `status`:
+
+| Thao tác | Gọi | Kết quả |
+|---|---|---|
+| `CONFIRM` | `PUT …/status` `CONFIRMED` | Chỉ COD. Đơn chuyển khoản tự xác nhận khi nhận tiền |
+| `SHIP` | `PUT …/status` `SHIPPING` | |
+| `COMPLETE` | `PUT …/status` `COMPLETED` | COD: đồng thời ghi đã thu tiền |
+| `CANCEL` | `PUT …/status` `CANCELLED` | Hoàn tồn kho. Đã nhận tiền thì đơn thành "cần hoàn tiền" |
+| `RECEIVE_PAYMENT` | `PUT …/payment` `SUCCEEDED` | Đơn chờ → `CONFIRMED`. Đơn đã huỷ (tiền tới muộn) → vẫn huỷ, "cần hoàn tiền" |
+| `REFUND` | `PUT …/payment` `REFUNDED` | Ghi nhận đã chuyển trả khách. Hệ thống **không** tự chuyển tiền |
+
+### `PUT /api/admin/orders/{id}/status` → `200 AdminOrder`
+
+`{ "status": "CANCELLED", "reason": "Khách không nghe máy", "version": 1 }` — `reason` ≤ 500 ký tự, **bắt buộc khi huỷ**; khách không thấy.
+
+### `PUT /api/admin/orders/{id}/payment` → `200 AdminOrder`
+
+`{ "status": "SUCCEEDED", "reference": "FT24…", "version": 0 }` — `reference` ≤ 100 ký tự, không bắt buộc: mã giao dịch ngân hàng.
+Mã lần nhận tiền nằm ở `payment.reference`; mã của mọi lần nằm ở `history[].reason`.
+Khách chuyển thiếu hoặc thừa thì chưa xác nhận, liên hệ khách trước.
+
+Lỗi của hai `PUT`, theo thứ tự: `400 VALIDATION_FAILED` → `404 ORDER_NOT_FOUND` → `409 ORDER_VERSION_CONFLICT` →
+`409 ORDER_INVALID_TRANSITION`. Gặp `409` thì tải lại đơn rồi hiện trạng thái mới.
+
 ## Mã lỗi
 
 | `code` | HTTP | `detail` |
@@ -113,6 +176,13 @@ Lỗi: `400` → `404 ORDER_NOT_FOUND` → `409 ORDER_CANNOT_CANCEL` (cửa hàn
 | `ORDER_PAYMENT_METHOD_UNAVAILABLE` | 422 | Cách thanh toán này hiện không dùng được |
 | `ORDER_OPEN_LIMIT_REACHED` | 422 | Số điện thoại này đang có {max} đơn chờ xác nhận, vui lòng chờ cửa hàng xử lý |
 | `ORDER_CANNOT_CANCEL` | 409 | Đơn đã được xử lý nên không tự huỷ được, vui lòng liên hệ cửa hàng |
+| `ORDER_VERSION_CONFLICT` | 409 | Đơn vừa được người khác cập nhật, vui lòng tải lại |
+| `ORDER_INVALID_TRANSITION` | 409 | Không thực hiện được thao tác này ở trạng thái hiện tại của đơn |
+
+## Lưu ý cho CMS (bước 12)
+
+- Xoá sản phẩm có thêm lỗi `409 PRODUCT_IN_USE`: cần câu riêng, gợi ý ẩn sản phẩm.
+- 006 chưa gửi thông báo khi có đơn mới: nên hiện số đơn chờ xác nhận ở menu và tự tải lại định kỳ.
 
 ## Lưu ý cho storefront (bước 11)
 

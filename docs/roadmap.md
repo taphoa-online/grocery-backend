@@ -22,14 +22,14 @@ Bảng dữ liệu dự kiến của từng tính năng nằm ở [`docs/erd.md`
 | 7 | cms | Quản lý sản phẩm |
 | 8 | storefront | Trang chủ, trang danh mục, trang chi tiết sản phẩm |
 | 9 | backend | 005 Giỏ hàng của khách vãng lai (`docs/api/cart.md`) |
+| 10 | backend | 006 Đặt hàng, thanh toán COD và chuyển khoản thủ công (`docs/api/orders.md`) |
 
 ## Tiếp theo
 
 | Bước | Repo | Tính năng | Ghi chú |
 |---|---|---|---|
-| 10 | backend | **006 Đặt hàng và thanh toán (COD + chuyển khoản thủ công)** | Làm tiếp theo. Kiểm lại giá và trừ tồn trong transaction, giỏ không giữ hàng. Khách vãng lai đặt được (quyết định D1 trong `erd.md`) |
-| 11 | storefront | Giỏ hàng, đặt hàng | |
-| 12 | cms | Quản lý đơn hàng, xác nhận thanh toán | |
+| 11 | storefront | Giỏ hàng, đặt hàng | Làm được ngay |
+| 12 | cms | Quản lý đơn hàng, xác nhận thanh toán | Làm được ngay, song song với bước 11. Phải xong trước khi cho khách đặt thật |
 | 13 | backend | 007 Tài khoản khách hàng, sổ địa chỉ | |
 | 14 | storefront | Đăng ký, đăng nhập, lịch sử đơn của khách | |
 
@@ -38,3 +38,10 @@ Bảng dữ liệu dự kiến của từng tính năng nằm ở [`docs/erd.md`
 Chưa xếp thứ tự, chỉ ghi để không quên: khuyến mãi (D6 trong `erd.md`), cổng thanh toán VNPay/MoMo,
 nhiều kho, tìm kiếm sản phẩm, triển khai lên máy chủ thật (nhớ lịch sao lưu database **và** kho ảnh, giới hạn số lần gọi theo IP trước
 storefront).
+
+## Trước khi mở bán
+
+- Điền tài khoản nhận tiền (`ORDER_BANK_*`) và **quét thử mã VietQR bằng app ngân hàng thật**.
+- Giới hạn số lần gọi theo IP ở reverse proxy: đơn ảo giữ hàng của khách thật.
+- Có cách biết đơn mới (006 chưa gửi thông báo): đơn COD không ai xác nhận sẽ giữ hàng mãi.
+- Trang chính sách dữ liệu cá nhân; nhờ người am hiểu luật xác nhận nghĩa vụ của cửa hàng.
