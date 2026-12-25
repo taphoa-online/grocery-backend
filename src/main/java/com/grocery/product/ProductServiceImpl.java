@@ -5,6 +5,7 @@ import com.grocery.category.CategoryService;
 import com.grocery.category.domain.CategoryTree.Found;
 import com.grocery.common.error.BusinessException;
 import com.grocery.common.error.RuleViolation;
+import com.grocery.common.text.LikePatterns;
 import com.grocery.common.text.Slugs;
 import com.grocery.common.text.Texts;
 import com.grocery.common.web.PageResponse;
@@ -101,7 +102,7 @@ public class ProductServiceImpl implements ProductService {
 		Long categoryId = filter.categoryId();
 		Set<Long> scope = categoryId == null ? Set.of() : categories.adminScope(categoryId);
 		Page<Product> found = products.search(categoryId == null, scope, filter.visible(),
-				ProductSearch.likePattern(filter.keyword()), newestFirst(page, size));
+				LikePatterns.contains(filter.keyword()), newestFirst(page, size));
 
 		Map<Long, StockRow> stocks = stocksOf(found.getContent());
 		Map<Long, List<ImageRow>> images = imagesOf(found.getContent());

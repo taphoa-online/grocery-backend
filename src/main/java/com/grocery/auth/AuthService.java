@@ -4,6 +4,8 @@ import com.grocery.auth.domain.AdminMapper.AdminMe;
 import com.grocery.auth.domain.BootstrapDecision.BootstrapConfig;
 import com.grocery.auth.dto.TokenResponse;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
 
 /** Đăng nhập quản trị (contracts/auth-admin.md). Lỗi nghiệp vụ ném {@code BusinessException(AuthErrorCode)}. */
@@ -28,6 +30,9 @@ public interface AuthService {
 	void logout(String rawRefreshToken);
 
 	AdminMe me(long accountId);
+
+	/** Tên hiển thị theo id tài khoản, kể cả tài khoản đã khoá — để hiện ai đã thao tác. */
+	Map<Long, String> displayNames(Collection<Long> accountIds);
 
 	/**
 	 * Đổi mật khẩu: giữ phiên {@code currentSessionId}, thu hồi mọi phiên khác của tài khoản. Sai mật khẩu hiện

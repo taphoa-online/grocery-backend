@@ -53,6 +53,10 @@ class Payment {
 		this.updatedAt = now;
 	}
 
+	Long getOrderId() {
+		return orderId;
+	}
+
 	void changeStatus(PaymentStatus status, Instant now) {
 		this.status = status;
 		this.updatedAt = now;
