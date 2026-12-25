@@ -30,10 +30,12 @@ Backend API (Spring Boot 4, Java 21, PostgreSQL) cho website bán tạp hoá. Ph
 - `com.grocery.product.image` — ảnh sản phẩm: `ImageStore` (kho tương thích S3, cài đặt `S3ImageStore`), dịch vụ, job dọn.
 - `com.grocery.cart` — giỏ hàng khách vãng lai, cùng cấu trúc. `cart` gọi `ProductService`; `product` **không** phụ thuộc
   `cart` (xoá sản phẩm thì món trong giỏ tự mất nhờ `ON DELETE CASCADE`).
+- `com.grocery.order` — đơn hàng, cùng cấu trúc. `order` gọi `CartService` và `ProductService`; `product` hỏi ngược qua interface
+  `ProductUsage`. Mọi thay đổi trạng thái đơn chỉ do hàm pure `OrderFlow.decide` quyết định.
 - `com.grocery.common.schedule` — bật `@Scheduled` cho mọi job (`grocery.scheduling.enabled`, tắt trong test).
 - `com.grocery.common.text` (`Texts`, `Slugs`), `common.order` (`OrderPlanner`), `common.security` (`SecretTokens`),
   `common.web.PageResponse` — hàm pure và kiểu dùng chung cho mọi tính năng.
-- Tính năng nghiệp vụ là package ngang hàng: `com.grocery.order`, …
+- Tính năng nghiệp vụ là package ngang hàng.
 - Migration: `src/main/resources/db/migration/V<số>__<mo_ta_khong_dau>.sql`.
 - Thông điệp tiếng Việt: `src/main/resources/messages.properties`.
 - Test dùng chung: `src/test/java/com/grocery/support/` (`PostgresContainerConfig`, `TestErrorController`,
@@ -118,3 +120,7 @@ Phần 3 của `~/.claude/feature-checklist.md`. Mỗi khi review ra lỗi hoặ
 - Xoá nhiều giỏ: mỗi giỏ một transaction. Gộp lại sẽ khoá chéo với việc xoá sản phẩm ở CMS.
 - Không log mã giỏ hay header `X-Cart-Token`; log chỉ có `cartId`. Trong code dùng `CartToken` (`toString` đã che).
 - Chuỗi client gửi trong body mà đem đi truy vấn phải có `@Pattern`: ký tự `\u0000` lọt tới PostgreSQL là lỗi 500.
+- Đơn hàng: thứ tự khoá `cart` hoặc `orders` → sản phẩm → `inventory`, nhiều dòng thì **id tăng dần** (không sắp sẽ khoá chéo). Tồn chỉ
+  đổi qua `ProductService.takeStock` / `giveBackStock`.
+- Không log tên, số điện thoại, địa chỉ của khách; request chứa chúng phải che `toString`. Số điện thoại không nằm trong URL.
+- `@Pattern` không lồng nhóm lặp (`(a+b*)*`): chuỗi dài cố ý làm treo máy chủ, và `@Size` không chặn trước được.
