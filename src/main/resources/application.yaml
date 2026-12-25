@@ -31,6 +31,10 @@ spring:
     basename: messages
     encoding: UTF-8
 
+  # devtools tự bật dòng log "Resolved [...]" in cả giá trị khách nhập sai (số điện thoại, địa chỉ). Tắt hẳn.
+  mvc:
+    log-resolved-exception: false
+
   # Tải ảnh sản phẩm: 5MB mỗi tệp, cộng phần bao của multipart. Vượt → 413 PAYLOAD_TOO_LARGE.
   servlet:
     multipart:
@@ -43,7 +47,7 @@ server:
     max-swallow-size: 20MB
 
 grocery:
-  # Các job chạy theo lịch (AuthCleanupJob, ImageCleanupJob, CartCleanupJob); chỉ tắt trong test.
+  # Các job chạy theo lịch (AuthCleanupJob, ImageCleanupJob, CartCleanupJob, OrderExpiryJob); chỉ tắt trong test.
   scheduling:
     enabled: true
 

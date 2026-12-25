@@ -215,15 +215,26 @@ class OrderServiceImpl implements OrderService {
 		return read(orderId);
 	}
 
-	/** Thao tác trên đơn đã khoá: quyết định → ghi đơn, thanh toán, lịch sử → hoàn tồn nếu cần. */
-	private void act(Order order, OrderAction action, OrderActor actor) {
+	@Override
+	public boolean cancelIfOverdue(long orderId) {
+		return tx.execute(s -> orders.findForUpdate(orderId)
+			.filter(o -> PaymentDeadline.isOverdue(o.getPaymentDueAt(), clock.instant()))
+			.map(o -> act(o, OrderAction.CANCEL, OrderActor.SYSTEM))
+			.orElse(false));
+	}
+
+	/**
+	 * Thao tác trên đơn đã khoá: quyết định → ghi đơn, thanh toán, lịch sử → hoàn tồn nếu cần.
+	 *
+	 * @return {@code false} khi không có gì phải làm
+	 */
+	private boolean act(Order order, OrderAction action, OrderActor actor) {
 		Payment payment = payments.findByOrderId(order.getId()).orElseThrow();
 		OrderStatus before = order.getStatus();
 		PaymentRow paid = payment.toRow();
-		switch (OrderFlow.decide(new OrderState(before, paid.method(), paid.status()), action, actor)) {
+		return switch (OrderFlow.decide(new OrderState(before, paid.method(), paid.status()), action, actor)) {
 			case Rejected(RuleViolation violation) -> throw new BusinessException(violation.code(), violation.params());
-			case Nothing() -> {
-			}
+			case Nothing() -> false;
 			case Change change -> {
 				Instant now = clock.instant();
 				order.changeStatus(change.status(), now);
@@ -236,8 +247,9 @@ class OrderServiceImpl implements OrderService {
 				}
 				log.info("order.changed orderId={} event={} status={}->{} payment={}->{} actor={}", order.getId(),
 						change.event(), before, change.status(), paid.status(), change.payment(), actor);
+				yield true;
 			}
-		}
+		};
 	}
 
 	// ---------------------------------------------------------------- tiện ích nối dây
