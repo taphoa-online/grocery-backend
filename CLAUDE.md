@@ -124,3 +124,8 @@ Phần 3 của `~/.claude/feature-checklist.md`. Mỗi khi review ra lỗi hoặ
   đổi qua `ProductService.takeStock` / `giveBackStock`.
 - Không log tên, số điện thoại, địa chỉ của khách; request chứa chúng phải che `toString`. Số điện thoại không nằm trong URL.
 - `@Pattern` không lồng nhóm lặp (`(a+b*)*`): chuỗi dài cố ý làm treo máy chủ, và `@Size` không chặn trước được.
+- Mọi thay đổi trạng thái đơn ghi qua `OrderTransitions.apply` (đơn đã khoá bằng `findForUpdate`), không gọi `changeStatus` ở nơi khác:
+  bỏ qua sẽ thiếu lịch sử hoặc quên hoàn tồn.
+- Ô tìm kiếm dùng `LikePatterns.contains`: đã xử lý `%`, `_`, `\` và ký tự `%00` (PostgreSQL báo lỗi 500).
+- Lọc theo ngày dùng `VietnamDays.range`: ngày theo giờ Việt Nam, đã chặn ngày quá lớn.
+- Lấy quản trị viên đang gọi API bằng `CurrentAdmin.id(jwt)`.
