@@ -1,6 +1,7 @@
 package com.grocery.order;
 
 import com.grocery.order.domain.PaymentMethod;
+import com.grocery.order.domain.PaymentRow;
 import com.grocery.order.domain.PaymentStatus;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -50,6 +51,10 @@ class Payment {
 		this.amount = amount;
 		this.createdAt = now;
 		this.updatedAt = now;
+	}
+
+	PaymentRow toRow() {
+		return new PaymentRow(method, status, amount, reference, paidAt, refundedAt);
 	}
 
 }

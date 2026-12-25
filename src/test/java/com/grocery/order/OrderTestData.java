@@ -32,6 +32,10 @@ final class OrderTestData {
 		return jdbc.queryForObject("select count(*) from " + table, Long.class);
 	}
 
+	int stock(long productId) {
+		return jdbc.queryForObject("select quantity from inventory where product_id = ?", Integer.class, productId);
+	}
+
 	static Order order(String code, Money money) {
 		return new Order(code, RECIPIENT, money, null, UUID.randomUUID(), code.toLowerCase(),
 				Instant.parse("2026-12-24T08:00:00Z"));

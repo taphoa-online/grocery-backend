@@ -1,5 +1,6 @@
 package com.grocery.order;
 
+import com.grocery.order.domain.OrderRow;
 import com.grocery.order.domain.OrderStatus;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -94,6 +95,15 @@ class Order {
 
 	Long getId() {
 		return id;
+	}
+
+	String getPhone() {
+		return phone;
+	}
+
+	OrderRow toRow() {
+		return new OrderRow(id, code, status, recipientName, phone, addressLine, ward, province, note, subtotal,
+				discountTotal, shippingFee, grandTotal, paymentDueAt, version, createdAt, updatedAt);
 	}
 
 }

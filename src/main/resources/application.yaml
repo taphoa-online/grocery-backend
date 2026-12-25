@@ -55,6 +55,18 @@ grocery:
     secret-key: ${IMAGE_STORE_SECRET_KEY:grocery-local}
     bucket: ${IMAGE_STORE_BUCKET:product-images}
 
+  # Đặt hàng (tính năng 006). Tiền là số nguyên VND.
+  order:
+    shipping-fee: ${ORDER_SHIPPING_FEE:20000}
+    # Tiền hàng từ mức này thì miễn phí giao. Để trống = không bao giờ miễn phí.
+    free-shipping-from: ${ORDER_FREE_SHIPPING_FROM:300000}
+    # Tài khoản nhận chuyển khoản, chỉ đọc từ biến môi trường / .env. Thiếu hoặc sai → khách chỉ thấy COD.
+    bank:
+      bin: ${ORDER_BANK_BIN:}
+      name: ${ORDER_BANK_NAME:}
+      account-number: ${ORDER_BANK_ACCOUNT_NUMBER:}
+      account-holder: ${ORDER_BANK_ACCOUNT_HOLDER:}
+
   # Đăng nhập quản trị (tính năng 003, research R14). Bí mật chỉ đọc từ biến môi trường / .env.
   auth:
     jwt:

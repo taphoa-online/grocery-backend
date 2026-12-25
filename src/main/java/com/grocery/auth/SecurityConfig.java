@@ -27,7 +27,7 @@ import java.util.Map;
  * <li>{@code /api/admin/**}: access token có vai trò {@code ADMIN};</li>
  * <li>công khai: {@code GET /api/categories/**}, {@code GET /api/products/*}, {@code GET /api/images/*},
  * {@code GET /api/cart}, {@code POST /api/cart/items},
- * {@code PUT|DELETE /api/cart/items/*}, {@code /actuator/health/**}, {@code /error};</li>
+ * {@code PUT|DELETE /api/cart/items/*}, {@code GET /api/checkout}, {@code POST /api/orders}, {@code /actuator/health/**}, {@code /error};</li>
  * <li>còn lại: access token hợp lệ.</li>
  * </ol>
  */
@@ -60,6 +60,8 @@ class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/api/cart/items").permitAll()
 				.requestMatchers(HttpMethod.PUT, "/api/cart/items/*").permitAll()
 				.requestMatchers(HttpMethod.DELETE, "/api/cart/items/*").permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/checkout").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/orders").permitAll()
 				.requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
 				.anyRequest().authenticated())
 			.oauth2ResourceServer(o -> o.bearerTokenResolver(bearerTokenResolver())
