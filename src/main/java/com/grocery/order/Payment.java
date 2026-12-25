@@ -53,6 +53,11 @@ class Payment {
 		this.updatedAt = now;
 	}
 
+	void changeStatus(PaymentStatus status, Instant now) {
+		this.status = status;
+		this.updatedAt = now;
+	}
+
 	PaymentRow toRow() {
 		return new PaymentRow(method, status, amount, reference, paidAt, refundedAt);
 	}

@@ -12,16 +12,23 @@ import com.grocery.order.Order.Money;
 import com.grocery.order.Order.Recipient;
 import com.grocery.order.domain.BankAccount;
 import com.grocery.order.domain.CheckoutMapper;
+import com.grocery.order.domain.OrderAction;
 import com.grocery.order.domain.OrderActor;
 import com.grocery.order.domain.OrderCode;
+import com.grocery.order.domain.OrderDecision.Change;
+import com.grocery.order.domain.OrderDecision.Nothing;
+import com.grocery.order.domain.OrderDecision.Rejected;
 import com.grocery.order.domain.OrderEvent;
+import com.grocery.order.domain.OrderFlow;
 import com.grocery.order.domain.OrderItemRow;
 import com.grocery.order.domain.OrderMapper;
 import com.grocery.order.domain.OrderRules;
 import com.grocery.order.domain.OrderSearch;
+import com.grocery.order.domain.OrderState;
 import com.grocery.order.domain.OrderStatus;
 import com.grocery.order.domain.PaymentDeadline;
 import com.grocery.order.domain.PaymentMethod;
+import com.grocery.order.domain.PaymentRow;
 import com.grocery.order.domain.PaymentStatus;
 import com.grocery.order.domain.Quote;
 import com.grocery.order.domain.QuoteLine;
@@ -50,7 +57,7 @@ import java.util.stream.Collectors;
 /**
  * Nối dây cho đơn hàng: khoá → đọc → gọi hàm pure → ghi, commit rồi mới đọc lại đơn để trả về.
  * <p>
- * Thứ tự khoá luôn là: dòng giỏ → dòng sản phẩm → dòng tồn kho. Log chỉ có id và mã đơn, không bao giờ có tên, số điện
+ * Thứ tự khoá luôn là: dòng giỏ hoặc dòng đơn → dòng sản phẩm → dòng tồn kho. Log chỉ có id và mã đơn, không bao giờ có tên, số điện
  * thoại, địa chỉ.
  */
 @Service
@@ -186,6 +193,53 @@ class OrderServiceImpl implements OrderService {
 		return id;
 	}
 
+	@Override
+	public OrderResponse lookup(String code, String phone) {
+		return OrderCode.parse(code)
+			.flatMap(c -> orders.findByCode(c.value()))
+			.filter(o -> o.getPhone().equals(phone))
+			.map(o -> read(o.getId()))
+			.orElseThrow(OrderServiceImpl::notFound);
+	}
+
+	@Override
+	public OrderResponse cancel(String code, String phone) {
+		long orderId = tx.execute(s -> {
+			Order order = OrderCode.parse(code)
+				.flatMap(c -> orders.findForUpdate(c.value()))
+				.filter(o -> o.getPhone().equals(phone))
+				.orElseThrow(OrderServiceImpl::notFound);
+			act(order, OrderAction.CANCEL, OrderActor.CUSTOMER);
+			return order.getId();
+		});
+		return read(orderId);
+	}
+
+	/** Thao tác trên đơn đã khoá: quyết định → ghi đơn, thanh toán, lịch sử → hoàn tồn nếu cần. */
+	private void act(Order order, OrderAction action, OrderActor actor) {
+		Payment payment = payments.findByOrderId(order.getId()).orElseThrow();
+		OrderStatus before = order.getStatus();
+		PaymentRow paid = payment.toRow();
+		switch (OrderFlow.decide(new OrderState(before, paid.method(), paid.status()), action, actor)) {
+			case Rejected(RuleViolation violation) -> throw new BusinessException(violation.code(), violation.params());
+			case Nothing() -> {
+			}
+			case Change change -> {
+				Instant now = clock.instant();
+				order.changeStatus(change.status(), now);
+				payment.changeStatus(change.payment(), now);
+				history.save(new OrderStatusHistory(order.getId(), change.event(), before, change.status(),
+						change.payment(), actor, null, null, now));
+				if (change.returnStock()) {
+					products.giveBackStock(itemsOf(order.getId()).stream()
+						.collect(Collectors.toMap(OrderItemRow::productId, OrderItemRow::quantity)));
+				}
+				log.info("order.changed orderId={} event={} status={}->{} payment={}->{} actor={}", order.getId(),
+						change.event(), before, change.status(), paid.status(), change.payment(), actor);
+			}
+		}
+	}
+
 	// ---------------------------------------------------------------- tiện ích nối dây
 
 	private OrderResponse read(long orderId) {
@@ -212,6 +266,10 @@ class OrderServiceImpl implements OrderService {
 
 	private static CartResponse toCart(Optional<CartContents> contents, Map<Long, SellableProduct> current) {
 		return contents.map(c -> CartMapper.toResponse(c.rows(), current, c.expiresAt())).orElseGet(CartMapper::empty);
+	}
+
+	private static BusinessException notFound() {
+		return new BusinessException(OrderErrorCode.ORDER_NOT_FOUND);
 	}
 
 	private static void throwIf(Optional<RuleViolation> violation) {
