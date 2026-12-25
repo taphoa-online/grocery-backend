@@ -30,14 +30,16 @@ Bảng dữ liệu dự kiến của từng tính năng nằm ở [`docs/erd.md`
 
 | Bước | Repo | Tính năng | Ghi chú |
 |---|---|---|---|
-| 13 | backend | 007 Tài khoản khách hàng, sổ địa chỉ | |
-| 14 | storefront | Đăng ký, đăng nhập, lịch sử đơn của khách | |
+| 13 | cả ba | Đóng gói và triển khai lên máy chủ thật: HTTPS, giới hạn số lần gọi theo IP, sao lưu database **và** kho ảnh | Deploy xong thì chạy thử nội bộ và nhập hàng được |
+| 14 | backend | Báo đơn mới cho cửa hàng qua Telegram | Nên có trước khi mở bán |
+| 15 | storefront | Thông tin liên hệ, trang chính sách | Phải xong trước khi mở bán. Chờ thông tin cửa hàng |
+| 16 | backend | 007 Tài khoản khách hàng, sổ địa chỉ | Sau khi mở bán: khách vãng lai đã mua được |
+| 17 | storefront | Đăng ký, đăng nhập, lịch sử đơn của khách | Sau bước 16 |
 
 ## Để sau
 
 Chưa xếp thứ tự, chỉ ghi để không quên: khuyến mãi (D6 trong `erd.md`), cổng thanh toán VNPay/MoMo,
-nhiều kho, tìm kiếm sản phẩm, triển khai lên máy chủ thật (nhớ lịch sao lưu database **và** kho ảnh, giới hạn số lần gọi theo IP trước
-storefront).
+nhiều kho, tìm kiếm sản phẩm.
 
 ## Trước khi mở bán
 
@@ -46,7 +48,8 @@ storefront).
 - Storefront chạy HTTPS và reverse proxy chuyển đúng tên miền (`README.md` của storefront), không thì khách không thêm được
   vào giỏ.
 - Chủ cửa hàng xác nhận khu vực giao và mức phí: đang là một mức cho mọi nơi.
-- Giới hạn số lần gọi theo IP ở reverse proxy: đơn ảo giữ hàng của khách thật.
-- Có cách biết đơn mới (006 chưa gửi thông báo): đơn COD không ai xác nhận sẽ giữ hàng mãi. CMS có số đơn chờ ở thanh bên nhưng
+- Nhập hàng thật vào CMS, rồi đặt thử một đơn từ đầu tới cuối trên web thật.
+- Giới hạn số lần gọi theo IP ở reverse proxy (bước 13): đơn ảo giữ hàng của khách thật.
+- Có cách biết đơn mới (bước 14, 006 chưa gửi thông báo): đơn COD không ai xác nhận sẽ giữ hàng mãi. CMS có số đơn chờ ở thanh bên nhưng
   ngừng cập nhật khi rời máy quá 5 phút.
-- Trang chính sách dữ liệu cá nhân; nhờ người am hiểu luật xác nhận nghĩa vụ của cửa hàng.
+- Trang chính sách dữ liệu cá nhân (bước 15); nhờ người am hiểu luật xác nhận nghĩa vụ của cửa hàng.
