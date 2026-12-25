@@ -1,5 +1,6 @@
 package com.grocery.order;
 
+import com.grocery.order.domain.HistoryRow;
 import com.grocery.order.domain.OrderActor;
 import com.grocery.order.domain.OrderEvent;
 import com.grocery.order.domain.OrderStatus;
@@ -62,6 +63,10 @@ class OrderStatusHistory {
 		this.adminId = adminId;
 		this.reason = reason;
 		this.createdAt = now;
+	}
+
+	HistoryRow toRow() {
+		return new HistoryRow(event, fromStatus, toStatus, paymentStatus, actor, adminId, reason, createdAt);
 	}
 
 }

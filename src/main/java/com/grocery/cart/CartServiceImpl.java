@@ -4,6 +4,7 @@ import com.grocery.cart.domain.AddPlan;
 import com.grocery.cart.domain.AddPlan.AlreadyAdded;
 import com.grocery.cart.domain.AddPlan.Rejected;
 import com.grocery.cart.domain.AddPlan.SetQuantity;
+import com.grocery.cart.domain.CartContents;
 import com.grocery.cart.domain.CartExpiry;
 import com.grocery.cart.domain.CartItemRow;
 import com.grocery.cart.domain.CartMapper;
@@ -21,12 +22,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -116,6 +118,24 @@ class CartServiceImpl implements CartService {
 		return get(token);
 	}
 
+	@Transactional(readOnly = true)
+	@Override
+	public Optional<CartContents> contents(Optional<CartToken> token) {
+		return token.flatMap(t -> carts.findByTokenHash(t.hash())).filter(this::isActive).map(this::toContents);
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	@Override
+	public Optional<CartContents> lockForCheckout(Optional<CartToken> token) {
+		return lockActive(token).map(this::toContents);
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	@Override
+	public void clear(long cartId) {
+		log.info("cart.cleared cartId={} items={}", cartId, items.deleteAllOf(cartId));
+	}
+
 	/** Trả mã giỏ mới nếu phải tạo giỏ. */
 	private Optional<CartToken> addItem(Optional<CartToken> token, AddCartItemRequest req) {
 		Optional<Cart> existing = lockActive(token);
@@ -175,11 +195,15 @@ class CartServiceImpl implements CartService {
 	}
 
 	private CartResponse read(CartToken token) {
-		return readTx.execute(s -> carts.findByTokenHash(token.hash()).filter(this::isActive).map(cart -> {
-			List<CartItemRow> rows = items.findByCartIdOrderById(cart.getId()).stream().map(CartItem::toRow).toList();
-			return CartMapper.toResponse(rows, products.cartProducts(rows.stream().map(CartItemRow::productId).toList()),
-					cart.getExpiresAt());
-		}).orElseGet(CartMapper::empty));
+		return readTx.execute(s -> contents(Optional.of(token))
+			.map(c -> CartMapper.toResponse(c.rows(),
+					products.cartProducts(c.rows().stream().map(CartItemRow::productId).toList()), c.expiresAt()))
+			.orElseGet(CartMapper::empty));
+	}
+
+	private CartContents toContents(Cart cart) {
+		return new CartContents(cart.getId(),
+				items.findByCartIdOrderById(cart.getId()).stream().map(CartItem::toRow).toList(), cart.getExpiresAt());
 	}
 
 	private static BusinessException productNotFound() {

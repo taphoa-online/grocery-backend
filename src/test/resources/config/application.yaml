@@ -9,6 +9,15 @@ grocery:
     # Cổng không ai nghe: test không nạp ImageStoreContainerConfig sẽ thấy "kho ảnh đang hỏng", và không bao giờ
     # đụng tới kho local của lập trình viên.
     endpoint: http://127.0.0.1:1
+  order:
+    # Cố định để test không phụ thuộc .env của lập trình viên. Số tài khoản là chuỗi mẫu công khai.
+    shipping-fee: 20000
+    free-shipping-from: 300000
+    bank:
+      bin: "970416"
+      name: ACB
+      account-number: "257678859"
+      account-holder: NGUYEN VAN A
   auth:
     jwt:
       # Khoá cố định chỉ dùng cho test (base64 của "khoa-ky-jwt-chi-dung-cho-test-0001"), KHÔNG phải bí mật thật.

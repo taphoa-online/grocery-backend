@@ -1,5 +1,6 @@
 package com.grocery.order;
 
+import com.grocery.order.domain.OrderItemRow;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -41,6 +42,10 @@ class OrderItem {
 		this.unitPrice = unitPrice;
 		this.quantity = quantity;
 		this.lineTotal = unitPrice * quantity;
+	}
+
+	OrderItemRow toRow() {
+		return new OrderItemRow(productId, productName, sku, unit, unitPrice, quantity, lineTotal);
 	}
 
 }
