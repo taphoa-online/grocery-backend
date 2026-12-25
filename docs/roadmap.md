@@ -23,13 +23,13 @@ Bảng dữ liệu dự kiến của từng tính năng nằm ở [`docs/erd.md`
 | 8 | storefront | Trang chủ, trang danh mục, trang chi tiết sản phẩm |
 | 9 | backend | 005 Giỏ hàng của khách vãng lai (`docs/api/cart.md`) |
 | 10 | backend | 006 Đặt hàng, thanh toán COD và chuyển khoản thủ công (`docs/api/orders.md`) |
+| 11 | storefront | Giỏ hàng, đặt hàng, tra cứu đơn |
 | 12 | cms | Quản lý đơn hàng, xác nhận thanh toán |
 
 ## Tiếp theo
 
 | Bước | Repo | Tính năng | Ghi chú |
 |---|---|---|---|
-| 11 | storefront | Giỏ hàng, đặt hàng | Làm được ngay |
 | 13 | backend | 007 Tài khoản khách hàng, sổ địa chỉ | |
 | 14 | storefront | Đăng ký, đăng nhập, lịch sử đơn của khách | |
 
@@ -42,6 +42,10 @@ storefront).
 ## Trước khi mở bán
 
 - Điền tài khoản nhận tiền (`ORDER_BANK_*`) và **quét thử mã VietQR bằng app ngân hàng thật**.
+- Số điện thoại hoặc Zalo của cửa hàng để hiện ở storefront: hiện khách gặp sự cố khi đặt hoặc huỷ đơn chưa có cách liên hệ.
+- Storefront chạy HTTPS và reverse proxy chuyển đúng tên miền (`README.md` của storefront), không thì khách không thêm được
+  vào giỏ.
+- Chủ cửa hàng xác nhận khu vực giao và mức phí: đang là một mức cho mọi nơi.
 - Giới hạn số lần gọi theo IP ở reverse proxy: đơn ảo giữ hàng của khách thật.
 - Có cách biết đơn mới (006 chưa gửi thông báo): đơn COD không ai xác nhận sẽ giữ hàng mãi. CMS có số đơn chờ ở thanh bên nhưng
   ngừng cập nhật khi rời máy quá 5 phút.
