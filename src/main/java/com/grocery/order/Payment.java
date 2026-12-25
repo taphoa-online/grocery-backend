@@ -57,9 +57,23 @@ class Payment {
 		return orderId;
 	}
 
+	/** Ghi giờ nhận / hoàn tiền đúng lúc chuyển sang trạng thái đó; giữ nguyên trạng thái thì giờ cũ không đổi. */
 	void changeStatus(PaymentStatus status, Instant now) {
+		if (status == this.status) {
+			return;
+		}
+		if (status == PaymentStatus.SUCCEEDED) {
+			this.paidAt = now;
+		}
+		if (status == PaymentStatus.REFUNDED) {
+			this.refundedAt = now;
+		}
 		this.status = status;
 		this.updatedAt = now;
+	}
+
+	void setReference(String reference) {
+		this.reference = reference;
 	}
 
 	PaymentRow toRow() {

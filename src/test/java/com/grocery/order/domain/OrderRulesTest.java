@@ -80,6 +80,14 @@ class OrderRulesTest {
 	}
 
 	@Test
+	void onlyCancellingNeedsAReason() {
+		assertThat(OrderRules.checkReason(OrderStatus.CANCELLED, "Khách đổi ý")).isEmpty();
+		assertThat(OrderRules.checkReason(OrderStatus.SHIPPING, null)).isEmpty();
+		assertThat(OrderRules.checkReason(OrderStatus.CANCELLED, null)).singleElement()
+			.satisfies(e -> assertThat(e.field() + " " + e.reason()).isEqualTo("reason REQUIRED"));
+	}
+
+	@Test
 	void versionMustMatch() {
 		assertThat(OrderRules.checkVersion(2, 2)).isEmpty();
 		assertThat(code(OrderRules.checkVersion(1, 2))).contains(OrderErrorCode.ORDER_VERSION_CONFLICT);

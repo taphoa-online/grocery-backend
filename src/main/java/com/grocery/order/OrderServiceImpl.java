@@ -10,25 +10,20 @@ import com.grocery.common.error.BusinessException;
 import com.grocery.common.error.RuleViolation;
 import com.grocery.order.Order.Money;
 import com.grocery.order.Order.Recipient;
+import com.grocery.order.OrderTransitions.By;
 import com.grocery.order.domain.BankAccount;
 import com.grocery.order.domain.CheckoutMapper;
 import com.grocery.order.domain.OrderAction;
 import com.grocery.order.domain.OrderActor;
 import com.grocery.order.domain.OrderCode;
-import com.grocery.order.domain.OrderDecision.Change;
-import com.grocery.order.domain.OrderDecision.Nothing;
-import com.grocery.order.domain.OrderDecision.Rejected;
 import com.grocery.order.domain.OrderEvent;
-import com.grocery.order.domain.OrderFlow;
 import com.grocery.order.domain.OrderItemRow;
 import com.grocery.order.domain.OrderMapper;
 import com.grocery.order.domain.OrderRules;
 import com.grocery.order.domain.OrderSearch;
-import com.grocery.order.domain.OrderState;
 import com.grocery.order.domain.OrderStatus;
 import com.grocery.order.domain.PaymentDeadline;
 import com.grocery.order.domain.PaymentMethod;
-import com.grocery.order.domain.PaymentRow;
 import com.grocery.order.domain.PaymentStatus;
 import com.grocery.order.domain.Quote;
 import com.grocery.order.domain.QuoteLine;
@@ -75,6 +70,8 @@ class OrderServiceImpl implements OrderService {
 
 	private final OrderStatusHistoryRepository history;
 
+	private final OrderTransitions transitions;
+
 	private final CartService carts;
 
 	private final ProductService products;
@@ -94,12 +91,14 @@ class OrderServiceImpl implements OrderService {
 	private final SecureRandom random = new SecureRandom();
 
 	OrderServiceImpl(OrderRepository orders, OrderItemRepository items, PaymentRepository payments,
-			OrderStatusHistoryRepository history, CartService carts, ProductService products, OrderProperties properties,
-			Clock clock, PlatformTransactionManager transactionManager) {
+			OrderStatusHistoryRepository history, OrderTransitions transitions, CartService carts,
+			ProductService products, OrderProperties properties, Clock clock,
+			PlatformTransactionManager transactionManager) {
 		this.orders = orders;
 		this.items = items;
 		this.payments = payments;
 		this.history = history;
+		this.transitions = transitions;
 		this.carts = carts;
 		this.products = products;
 		this.shipping = properties.shippingPolicy();
@@ -209,7 +208,7 @@ class OrderServiceImpl implements OrderService {
 				.flatMap(c -> orders.findForUpdate(c.value()))
 				.filter(o -> o.getPhone().equals(phone))
 				.orElseThrow(OrderServiceImpl::notFound);
-			act(order, OrderAction.CANCEL, OrderActor.CUSTOMER);
+			transitions.apply(order, OrderAction.CANCEL, By.customer(), null);
 			return order.getId();
 		});
 		return read(orderId);
@@ -219,37 +218,8 @@ class OrderServiceImpl implements OrderService {
 	public boolean cancelIfOverdue(long orderId) {
 		return tx.execute(s -> orders.findForUpdate(orderId)
 			.filter(o -> PaymentDeadline.isOverdue(o.getPaymentDueAt(), clock.instant()))
-			.map(o -> act(o, OrderAction.CANCEL, OrderActor.SYSTEM))
+			.map(o -> transitions.apply(o, OrderAction.CANCEL, By.system(), null))
 			.orElse(false));
-	}
-
-	/**
-	 * Thao tác trên đơn đã khoá: quyết định → ghi đơn, thanh toán, lịch sử → hoàn tồn nếu cần.
-	 *
-	 * @return {@code false} khi không có gì phải làm
-	 */
-	private boolean act(Order order, OrderAction action, OrderActor actor) {
-		Payment payment = payments.findByOrderId(order.getId()).orElseThrow();
-		OrderStatus before = order.getStatus();
-		PaymentRow paid = payment.toRow();
-		return switch (OrderFlow.decide(new OrderState(before, paid.method(), paid.status()), action, actor)) {
-			case Rejected(RuleViolation violation) -> throw new BusinessException(violation.code(), violation.params());
-			case Nothing() -> false;
-			case Change change -> {
-				Instant now = clock.instant();
-				order.changeStatus(change.status(), now);
-				payment.changeStatus(change.payment(), now);
-				history.save(new OrderStatusHistory(order.getId(), change.event(), before, change.status(),
-						change.payment(), actor, null, null, now));
-				if (change.returnStock()) {
-					products.giveBackStock(itemsOf(order.getId()).stream()
-						.collect(Collectors.toMap(OrderItemRow::productId, OrderItemRow::quantity)));
-				}
-				log.info("order.changed orderId={} event={} status={}->{} payment={}->{} actor={}", order.getId(),
-						change.event(), before, change.status(), paid.status(), change.payment(), actor);
-				yield true;
-			}
-		};
 	}
 
 	// ---------------------------------------------------------------- tiện ích nối dây

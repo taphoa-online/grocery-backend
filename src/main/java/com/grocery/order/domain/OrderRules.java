@@ -1,5 +1,7 @@
 package com.grocery.order.domain;
 
+import com.grocery.common.error.ConstraintReasonMapper;
+import com.grocery.common.error.FieldErrorItem;
 import com.grocery.common.error.RuleViolation;
 import com.grocery.order.OrderErrorCode;
 
@@ -52,6 +54,12 @@ public final class OrderRules {
 	/** Chưa cấu hình tài khoản ngân hàng thì chỉ còn COD. */
 	public static List<PaymentMethod> availableMethods(boolean bankConfigured) {
 		return bankConfigured ? List.of(PaymentMethod.COD, PaymentMethod.BANK_TRANSFER) : List.of(PaymentMethod.COD);
+	}
+
+	/** Huỷ đơn của khách thì phải ghi lý do; các bước khác không bắt buộc. */
+	public static List<FieldErrorItem> checkReason(OrderStatus target, String reason) {
+		return target == OrderStatus.CANCELLED && reason == null
+				? List.of(new FieldErrorItem("reason", ConstraintReasonMapper.REQUIRED, Map.of(), null)) : List.of();
 	}
 
 	public static Optional<RuleViolation> checkVersion(long expected, long actual) {

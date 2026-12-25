@@ -74,22 +74,18 @@ class AuthController {
 
 	@GetMapping("/me")
 	AdminMe me(@AuthenticationPrincipal Jwt jwt) {
-		return service.me(accountId(jwt));
+		return service.me(CurrentAdmin.id(jwt));
 	}
 
 	@PutMapping("/password")
 	ResponseEntity<Void> changePassword(@AuthenticationPrincipal Jwt jwt,
 			@Valid @RequestBody ChangePasswordRequest request) {
-		service.changePassword(accountId(jwt), sessionId(jwt), request.currentPassword(), request.newPassword());
+		service.changePassword(CurrentAdmin.id(jwt), sessionId(jwt), request.currentPassword(), request.newPassword());
 		return ResponseEntity.noContent().build();
 	}
 
 	static UUID sessionId(Jwt jwt) {
 		return UUID.fromString(jwt.getClaimAsString(AccessTokenClaims.SESSION_ID));
-	}
-
-	static long accountId(Jwt jwt) {
-		return Long.parseLong(jwt.getSubject());
 	}
 
 	private ResponseEntity<TokenResponse> withRefreshCookie(Tokens tokens) {

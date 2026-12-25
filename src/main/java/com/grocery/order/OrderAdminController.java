@@ -1,16 +1,24 @@
 package com.grocery.order;
 
+import com.grocery.auth.CurrentAdmin;
 import com.grocery.common.web.PageResponse;
 import com.grocery.order.domain.OrderStatus;
 import com.grocery.order.domain.PaymentStatus;
 import com.grocery.order.dto.AdminOrderListItem;
 import com.grocery.order.dto.AdminOrderResponse;
+import com.grocery.order.dto.ChangeOrderStatusRequest;
+import com.grocery.order.dto.ChangePaymentRequest;
 import com.grocery.order.dto.OrderFilter;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -42,6 +50,18 @@ class OrderAdminController {
 	@GetMapping("/{id}")
 	AdminOrderResponse get(@PathVariable long id) {
 		return service.get(id);
+	}
+
+	@PutMapping("/{id}/status")
+	AdminOrderResponse changeStatus(@PathVariable long id, @AuthenticationPrincipal Jwt jwt,
+			@Valid @RequestBody ChangeOrderStatusRequest req) {
+		return service.changeStatus(id, CurrentAdmin.id(jwt), req);
+	}
+
+	@PutMapping("/{id}/payment")
+	AdminOrderResponse changePayment(@PathVariable long id, @AuthenticationPrincipal Jwt jwt,
+			@Valid @RequestBody ChangePaymentRequest req) {
+		return service.changePayment(id, CurrentAdmin.id(jwt), req);
 	}
 
 }
