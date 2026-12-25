@@ -27,6 +27,7 @@ App chạy ở http://localhost:8080 — kiểm tra: `curl http://localhost:8080
 | Dừng database và kho ảnh (giữ dữ liệu) | `docker compose stop` hoặc `docker compose down` |
 | Xoá hẳn dữ liệu và ảnh, làm lại từ đầu | `docker compose down -v` |
 | Mở psql | `docker compose exec postgres psql -U grocery` |
+| Tạo đơn hàng mẫu (cần app đang chạy, có sản phẩm còn hàng) | `scripts/tao-don-mau.sh [COD\|BANK_TRANSFER] [số đơn]` |
 
 **Cổng 5432 đã bị chiếm** (vd. máy đã cài PostgreSQL): trong `.env` đổi `DB_HOST_PORT=5433` **và**
 `DB_URL=jdbc:postgresql://localhost:5433/grocery`, rồi `docker compose up -d` lại.
