@@ -19,6 +19,12 @@ public interface OrderService {
 	 */
 	PlaceResult place(Optional<CartToken> token, PlaceOrderRequest req);
 
+	/** Sai mã, sai định dạng hay sai số điện thoại đều cùng một lỗi {@code ORDER_NOT_FOUND}. */
+	OrderResponse lookup(String code, String phone);
+
+	/** Khách tự huỷ khi đơn chưa được xác nhận, hoàn tồn. Huỷ lại đơn đã huỷ thì thôi, không phải lỗi. */
+	OrderResponse cancel(String code, String phone);
+
 	/** @param created {@code false} khi client gửi lại và nhận đơn đã tạo từ trước */
 	record PlaceResult(OrderResponse order, boolean created) {
 	}

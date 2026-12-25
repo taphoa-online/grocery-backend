@@ -97,6 +97,15 @@ class Order {
 		return id;
 	}
 
+	OrderStatus getStatus() {
+		return status;
+	}
+
+	void changeStatus(OrderStatus status, Instant now) {
+		this.status = status;
+		this.updatedAt = now;
+	}
+
 	String getPhone() {
 		return phone;
 	}

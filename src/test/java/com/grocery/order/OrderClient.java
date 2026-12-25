@@ -81,6 +81,14 @@ final class OrderClient {
 		return place(method).assertStatus(201).json().get("code").asString();
 	}
 
+	Response lookup(String code) {
+		return send("POST", ORDERS + "/" + code + "/lookup", "{\"phone\":\"" + phone + "\"}");
+	}
+
+	Response cancel(String code) {
+		return send("POST", ORDERS + "/" + code + "/cancel", "{\"phone\":\"" + phone + "\"}");
+	}
+
 	Response send(String method, String path, String json) {
 		Response r = api.send(method, path, json, token == null ? Map.of() : Map.of(CART_TOKEN_HEADER, token));
 		r.raw().headers().firstValue(CART_TOKEN_HEADER).ifPresent(t -> token = t);
