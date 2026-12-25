@@ -3,6 +3,7 @@ package com.grocery.auth;
 import com.grocery.auth.AdminAuthSession.RevokeReason;
 import com.grocery.auth.domain.AccountStatus;
 import com.grocery.auth.domain.AdminMapper;
+import com.grocery.auth.domain.AdminMapper.AccountView;
 import com.grocery.auth.domain.AdminMapper.AdminMe;
 import com.grocery.auth.domain.AdminRole;
 import com.grocery.auth.domain.AuthRules;
@@ -41,9 +42,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Nối dây đăng nhập quản trị. Mọi quyết định nằm ở {@code auth.domain}; lớp này chỉ đọc/ghi DB, băm mật khẩu,
@@ -290,6 +293,17 @@ class AuthServiceImpl implements AuthService {
 			.filter(a -> a.getStatus() == AccountStatus.ACTIVE)
 			.map(a -> AdminMapper.toMe(a.toView()))
 			.orElseThrow(() -> new BusinessException(AuthErrorCode.AUTH_REQUIRED)));
+	}
+
+	@Override
+	public Map<Long, String> displayNames(Collection<Long> accountIds) {
+		if (accountIds.isEmpty()) {
+			return Map.of();
+		}
+		return readTx.execute(s -> accounts.findAllById(accountIds)
+			.stream()
+			.map(AdminAccount::toView)
+			.collect(Collectors.toMap(AccountView::id, AccountView::displayName)));
 	}
 
 	// ---------------------------------------------------------------- đổi mật khẩu

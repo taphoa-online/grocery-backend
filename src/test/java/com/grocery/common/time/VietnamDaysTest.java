@@ -28,9 +28,19 @@ class VietnamDaysTest {
 
 	@Test
 	void eitherSideCanBeOpen() {
-		assertThat(VietnamDays.range(DAY, null)).isEqualTo(new Range(Instant.parse("2026-12-30T17:00:00Z"), null));
-		assertThat(VietnamDays.range(null, DAY)).isEqualTo(new Range(null, Instant.parse("2026-12-31T17:00:00Z")));
-		assertThat(VietnamDays.range(null, null)).isEqualTo(new Range(null, null));
+		assertThat(VietnamDays.range(DAY, null)).isEqualTo(new Range(Instant.parse("2026-12-30T17:00:00Z"), VietnamDays.MAX));
+		assertThat(VietnamDays.range(null, DAY)).isEqualTo(new Range(VietnamDays.MIN, Instant.parse("2026-12-31T17:00:00Z")));
+		assertThat(VietnamDays.range(null, null)).isEqualTo(new Range(VietnamDays.MIN, VietnamDays.MAX));
+	}
+
+	@Test
+	void absurdDaysAreClamped() {
+		assertThat(VietnamDays.range(LocalDate.MIN, LocalDate.MAX))
+			.isEqualTo(new Range(VietnamDays.MIN, VietnamDays.MAX));
+		assertThat(VietnamDays.range(LocalDate.MAX, LocalDate.MIN))
+			.isEqualTo(new Range(VietnamDays.MAX, VietnamDays.MIN));
+		assertThat(VietnamDays.range(LocalDate.of(1970, 1, 1), LocalDate.of(9998, 12, 31)))
+			.isEqualTo(new Range(VietnamDays.MIN, Instant.parse("9998-12-31T17:00:00Z")));
 	}
 
 	@Test

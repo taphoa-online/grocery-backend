@@ -257,6 +257,7 @@ class ProductAdminIT {
 			assertThat(slugs(list("?q=nm-1"))).containsExactly("nuoc-mam-de-nhi");
 			assertThat(slugs(list("?q=345678"))).containsExactly("nuoc-mam-de-nhi");
 			assertThat(slugs(list("?q=" + enc("%")))).containsExactly("giam-50-dac-biet");
+			list("?q=%00").assertStatus(200);
 			assertThat(slugs(list("?q=" + enc("m_2")))).containsExactly("giam-50-dac-biet");
 			assertThat(slugs(list("?q=" + enc("\\")))).isEmpty();
 			assertThat(slugs(list("?q=" + enc("  ")))).hasSize(2);

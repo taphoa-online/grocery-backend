@@ -1,7 +1,12 @@
 package com.grocery.order;
 
+import com.grocery.common.text.LikePatterns;
+import com.grocery.order.domain.OrderSearch;
 import com.grocery.order.domain.OrderStatus;
+import com.grocery.order.domain.PaymentStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -34,6 +39,21 @@ interface OrderRepository extends JpaRepository<Order, Long> {
 			order by o.id limit :size
 			""")
 	List<Long> findOverdueIds(@Param("now") Instant now, @Param("afterId") long afterId, @Param("size") int size);
+
+	/**
+	 * Một trang đơn hàng.
+	 *
+	 * @param status        {@code null} = mọi trạng thái, {@code paymentStatus} cũng vậy
+	 * @param pattern       từ {@link OrderSearch#pattern}; {@code null} = không lọc
+	 * @param from          đặt từ thời điểm này
+	 * @param to            đặt trước thời điểm này
+	 */
+	@Query("select o from CustomerOrder o where (:status is null or o.status = :status) "
+			+ "and (:paymentStatus is null or exists (select 1 from Payment p where p.orderId = o.id "
+			+ "and p.status = :paymentStatus)) and o.createdAt >= :from and o.createdAt < :to "
+			+ "and (:pattern is null or o.searchText like :pattern" + LikePatterns.ESCAPE_CLAUSE + ")")
+	Page<Order> search(@Param("status") OrderStatus status, @Param("paymentStatus") PaymentStatus paymentStatus,
+			@Param("pattern") String pattern, @Param("from") Instant from, @Param("to") Instant to, Pageable pageable);
 
 	long countByPhoneAndStatus(String phone, OrderStatus status);
 

@@ -1,6 +1,6 @@
 package com.grocery.product;
 
-import com.grocery.product.domain.ProductSearch;
+import com.grocery.common.text.LikePatterns;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -53,11 +53,11 @@ interface ProductRepository extends JpaRepository<Product, Long> {
 	 *
 	 * @param anyCategory {@code true} = bỏ qua {@code categoryIds}
 	 * @param visible     {@code null} = cả hiện lẫn ẩn
-	 * @param pattern     từ {@link ProductSearch#likePattern}; {@code null} = không lọc
+	 * @param pattern     từ {@link LikePatterns#contains}; {@code null} = không lọc
 	 */
 	@Query("select p from Product p where (:anyCategory = true or p.categoryId in :categoryIds) "
 			+ "and (:visible is null or p.visible = :visible) "
-			+ "and (:pattern is null or p.searchText like :pattern" + ProductSearch.ESCAPE_CLAUSE + ")")
+			+ "and (:pattern is null or p.searchText like :pattern" + LikePatterns.ESCAPE_CLAUSE + ")")
 	Page<Product> search(@Param("anyCategory") boolean anyCategory,
 			@Param("categoryIds") Collection<Long> categoryIds, @Param("visible") Boolean visible,
 			@Param("pattern") String pattern, Pageable pageable);
