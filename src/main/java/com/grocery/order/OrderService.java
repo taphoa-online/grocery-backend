@@ -25,6 +25,13 @@ public interface OrderService {
 	/** Khách tự huỷ khi đơn chưa được xác nhận, hoàn tồn. Huỷ lại đơn đã huỷ thì thôi, không phải lỗi. */
 	OrderResponse cancel(String code, String phone);
 
+	/**
+	 * Huỷ đơn chuyển khoản quá hạn, hoàn tồn. Khoá đơn rồi mới kiểm lại: đơn vừa được xác nhận tiền thì giữ.
+	 *
+	 * @return {@code false} khi không còn gì phải huỷ
+	 */
+	boolean cancelIfOverdue(long orderId);
+
 	/** @param created {@code false} khi client gửi lại và nhận đơn đã tạo từ trước */
 	record PlaceResult(OrderResponse order, boolean created) {
 	}

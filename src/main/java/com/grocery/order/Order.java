@@ -101,6 +101,10 @@ class Order {
 		return status;
 	}
 
+	Instant getPaymentDueAt() {
+		return paymentDueAt;
+	}
+
 	void changeStatus(OrderStatus status, Instant now) {
 		this.status = status;
 		this.updatedAt = now;
